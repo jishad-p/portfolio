@@ -43,14 +43,16 @@ Things worth checking there:
 
 ### Real screenshots in the Showroom
 
-The Showroom draws a title card on each device. To show a real screenshot instead, put the image in
-`src/assets/screens/` and add it to the project in `src/content.js`:
+Changan, Bin Hilal, Cassie Perfumes, Ate-It and MySkillDB show real screenshots, kept in
+`src/assets/screens/`. A project without one gets a drawn title card instead. To add or replace a
+screenshot, save it there as a `.jpg` and name it on the project in `src/content.js`:
 
 ```js
-screen: new URL('./assets/screens/changan.png', import.meta.url).href,
+screen: shot('devoc'),            // browser window
+phoneScreen: shot('devoc-phone'), // phone
 ```
 
-Browser screenshots look best at about 1400 x 800, phone screenshots at about 640 x 1390.
+Browser screenshots should be 1400 x 804, phone screenshots 640 x 1393.
 
 ## Where things are
 

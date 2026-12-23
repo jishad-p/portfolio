@@ -148,7 +148,10 @@ export function drawPhone(canvas, item, color, images = {}) {
   c.textBaseline = 'alphabetic';
 
   if (images.screen) {
-    cover(c, images.screen, 0, 0, W, H);
+    // A status strip in the page's own top colour keeps the camera cut-out off the site's header.
+    const strip = 92;
+    c.drawImage(images.screen, 0, 0, 1, 1, 0, 0, W, strip);
+    cover(c, images.screen, 0, strip, W, H - strip);
   } else {
     c.fillStyle = color.deep;
     c.fillRect(0, 0, W, H);

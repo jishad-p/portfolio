@@ -69,8 +69,11 @@ export const otherSkills = [
 
 // `device` picks what the Showroom template puts on stage: 'browser', 'phone' or 'both'.
 // `hue` is the stage colour for that project (0-360).
-// `screen` is optional: a path in /public to a real screenshot. Without it a title card is drawn.
+// `screen` (browser) and `phoneScreen` (phone) are optional real screenshots from src/assets/screens.
+// Without them the Showroom draws a title card.
 // `layers` on the client sites and DeVoc OS are my reading of the resume, so correct them.
+const shot = (name) => new URL(`./assets/screens/${name}.jpg`, import.meta.url).href;
+
 export const projects = [
   {
     id: 'changan',
@@ -84,6 +87,7 @@ export const projects = [
     layers: ['web', 'release'],
     device: 'browser',
     hue: 262,
+    screen: shot('changan'),
   },
   {
     id: 'devoc',
@@ -110,6 +114,8 @@ export const projects = [
     layers: ['web', 'api', 'data'],
     device: 'both',
     hue: 350,
+    screen: shot('cassie'),
+    phoneScreen: shot('cassie-phone'),
   },
   {
     id: 'binhilal',
@@ -122,6 +128,7 @@ export const projects = [
     layers: ['web', 'release'],
     device: 'browser',
     hue: 75,
+    screen: shot('binhilal'),
   },
   {
     id: 'nss',
@@ -150,8 +157,11 @@ export const projects = [
       { label: 'myskilldb.com', href: 'https://myskilldb.com', type: 'site' },
     ],
     layers: ['mobile', 'release'],
-    device: 'phone',
+    device: 'both',
     hue: 195,
+    screen: shot('myskilldb'),
+    // The mobile website, standing in until there are screenshots of the app itself.
+    phoneScreen: shot('myskilldb-phone'),
   },
   {
     id: 'alhind',
@@ -181,6 +191,8 @@ export const projects = [
     layers: ['mobile', 'web', 'api', 'data', 'release'],
     device: 'both',
     hue: 145,
+    screen: shot('ateit'),
+    phoneScreen: shot('ateit-phone'),
   },
 ];
 

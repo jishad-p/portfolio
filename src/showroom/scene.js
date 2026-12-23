@@ -200,14 +200,16 @@ export function createShowroom(canvas, items, images = {}) {
     slot.item = item;
     const p = palettes[index];
     const color = { deep: css(p.deep), tint: css(p.tint), glow: css(p.glow) };
-    const pics = { photo: item.photo ? images.photo : null, screen: images.screens?.[item.id] };
+    const photo = item.photo ? images.photo : null;
+    const shots = images.screens?.[item.id] ?? {};
+    const both = item.device === 'both';
     arrange(slot, item.device);
     if (item.device !== 'phone') {
-      drawBrowser(slot.browser.canvas, item, color, item.device === 'both' ? { screen: pics.screen, shared: true } : pics);
+      drawBrowser(slot.browser.canvas, item, color, { photo: both ? null : photo, screen: shots.browser, shared: both });
       slot.browser.texture.needsUpdate = true;
     }
     if (item.device !== 'browser') {
-      drawPhone(slot.phone.canvas, item, color, pics);
+      drawPhone(slot.phone.canvas, item, color, { photo, screen: shots.phone });
       slot.phone.texture.needsUpdate = true;
     }
   };

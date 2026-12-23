@@ -196,5 +196,8 @@ new IntersectionObserver(([entry]) => showroom?.setAwake(entry.isIntersecting)).
 Promise.all([
   document.fonts?.load('800 100px "Archivo Variable"'),
   loadImage(person.photo).then((img) => (images.photo = img)),
-  ...projects.map((p) => loadImage(p.screen).then((img) => img && (images.screens[p.id] = img))),
+  ...projects.map(async (p) => {
+    const [browser, phone] = await Promise.all([loadImage(p.screen), loadImage(p.phoneScreen)]);
+    images.screens[p.id] = { browser, phone };
+  }),
 ]).then(() => showroom?.refresh());
