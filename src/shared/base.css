@@ -44,6 +44,10 @@ li {
 a {
   color: inherit;
 }
+/* Keeps `hidden` working on elements that set their own display. */
+[hidden] {
+  display: none !important;
+}
 .sr-only {
   position: absolute;
   width: 1px;

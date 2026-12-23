@@ -7,6 +7,8 @@ export default defineConfig({
   base: './',
   build: {
     target: 'es2022',
+    // three.js is one large module; the default 500 kB warning is noise here.
+    chunkSizeWarningLimit: 700,
     rolldownOptions: {
       input: {
         index: page('index.html'),

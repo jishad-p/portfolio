@@ -57,6 +57,10 @@ body {
   margin-inline: auto;
   padding-inline: var(--gutter);
 }
+/* No WebGL: the stack is hidden and the page becomes a single column. */
+.shell:has(> .legend[hidden]) {
+  grid-template-columns: minmax(0, 780px);
+}
 .content {
   grid-column: 1;
   grid-row: 1;

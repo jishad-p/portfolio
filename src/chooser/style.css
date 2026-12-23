@@ -1,0 +1,84 @@
+/* The chooser borrows the resume's ink and highlighter. Layout: one row per template, picture left, words right. */
+:root {
+  --paper: #f3f5f8;
+  --ink: #131a2b;
+  --slate: #566078;
+  --rule: #cfd6e1;
+  --marker: #eae23a;
+  --display: 'Bricolage Grotesque Variable', 'Arial Narrow', system-ui, sans-serif;
+  --text: 'Instrument Sans Variable', system-ui, sans-serif;
+  color-scheme: light;
+}
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 1.0625rem/1.55 var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+main {
+  max-width: 1120px;
+  margin-inline: auto;
+  padding: clamp(40px, 8vh, 96px) clamp(20px, 4vw, 56px);
+}
+h1 {
+  font: 700 clamp(2.25rem, 1.4rem + 3.4vw, 4rem) / 1 var(--display);
+  font-stretch: 88%;
+  letter-spacing: -0.035em;
+}
+header p {
+  max-width: 54ch;
+  margin-top: 1rem;
+  color: var(--slate);
+}
+ol {
+  display: grid;
+  gap: clamp(32px, 6vh, 64px);
+  margin-top: clamp(32px, 6vh, 64px);
+}
+li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: clamp(20px, 3vw, 44px);
+  align-items: center;
+  padding-top: clamp(32px, 6vh, 64px);
+  border-top: 2px solid var(--ink);
+}
+.shot img {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--rule);
+}
+h2 {
+  font: 700 2rem/1.05 var(--display);
+  letter-spacing: -0.03em;
+}
+li p {
+  max-width: 44ch;
+  margin-top: 0.75rem;
+}
+li .best {
+  color: var(--slate);
+}
+.open {
+  display: inline-block;
+  margin-top: 1.25rem;
+  padding: 0.65rem 1.1rem;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: 4px;
+}
+.open:hover {
+  background: var(--marker);
+  color: var(--ink);
+}
+@media (max-width: 760px) {
+  li {
+    grid-template-columns: 1fr;
+  }
+}

@@ -37,7 +37,8 @@ export function runLoop(canvas, frame) {
   let last = performance.now();
   const tick = (now) => {
     raf = 0;
-    const dt = Math.min((now - last) / 1000, 0.05);
+    // The frame timestamp can predate `last` on the first frame, so the step is clamped at both ends.
+    const dt = Math.min(Math.max((now - last) / 1000, 0), 0.05);
     last = now;
     frame(dt, now / 1000);
     schedule();
