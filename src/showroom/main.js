@@ -162,6 +162,8 @@ const loadImage = (src) =>
   new Promise((resolve) => {
     if (!src) return resolve(null);
     const img = new Image();
+    // Lets the photo be drawn into a WebGL texture even when it is served from another origin.
+    img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
     img.src = src;
