@@ -147,8 +147,11 @@ export function drawPhone(canvas, item, color, images = {}) {
   const H = canvas.height;
   c.textBaseline = 'alphabetic';
 
-  if (images.screen) {
-    // A status strip in the page's own top colour keeps the camera cut-out off the site's header.
+  if (images.screen && images.ownStatusBar) {
+    // An app screenshot: it already has its clock and battery, so it fills the screen.
+    cover(c, images.screen, 0, 0, W, H);
+  } else if (images.screen) {
+    // A mobile-website capture: a strip in the page's own top colour keeps the camera cut-out off its header.
     const strip = 92;
     c.drawImage(images.screen, 0, 0, 1, 1, 0, 0, W, strip);
     cover(c, images.screen, 0, strip, W, H - strip);

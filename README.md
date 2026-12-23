@@ -37,14 +37,16 @@ Things worth checking there:
 
 - **Project layers.** For the client sites and DeVoc OS, the `layers` each project lists (website, API,
   database, release) are a reading of the resume, not something it states. Correct them.
-- **Sinca Restaurant** is listed under Screl Info. Move it if that is wrong.
+- **Sinca Restaurant** is listed as Screl Info work. Change it if that is wrong.
 - **Phone number and visa status** are left off the public page on purpose. Add them to `person` and the
   templates if you want them shown.
 
 ### Real screenshots in the Showroom
 
-Changan, Bin Hilal, Cassie Perfumes, Ate-It and MySkillDB show real screenshots, kept in
-`src/assets/screens/`. A project without one gets a drawn title card instead. To add or replace a
+Most projects show real screens, kept in `src/assets/screens/`: captures of the live sites for Changan,
+Bin Hilal, Cassie Perfumes, Ate-It and MySkillDB, and app screens taken from the store listings for
+MySkillDB, Alhind.com and Sinca Restaurant. A project without one (DeVoc OS, the NSS app) gets a drawn
+title card instead. To add or replace a
 screenshot, save it there as a `.jpg` and name it on the project in `src/content.js`:
 
 ```js
@@ -52,7 +54,8 @@ screen: shot('devoc'),            // browser window
 phoneScreen: shot('devoc-phone'), // phone
 ```
 
-Browser screenshots should be 1400 x 804, phone screenshots 640 x 1393.
+Browser screenshots should be 1400 x 804, phone screenshots 640 x 1393. If a phone screenshot already
+shows the clock and battery (an app screenshot does), add `phoneHasStatusBar: true`.
 
 ## Where things are
 

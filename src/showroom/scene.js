@@ -209,7 +209,7 @@ export function createShowroom(canvas, items, images = {}) {
       slot.browser.texture.needsUpdate = true;
     }
     if (item.device !== 'browser') {
-      drawPhone(slot.phone.canvas, item, color, { photo, screen: shots.phone });
+      drawPhone(slot.phone.canvas, item, color, { photo, screen: shots.phone, ownStatusBar: item.phoneHasStatusBar });
       slot.phone.texture.needsUpdate = true;
     }
   };

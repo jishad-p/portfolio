@@ -70,7 +70,8 @@ export const otherSkills = [
 // `device` picks what the Showroom template puts on stage: 'browser', 'phone' or 'both'.
 // `hue` is the stage colour for that project (0-360).
 // `screen` (browser) and `phoneScreen` (phone) are optional real screenshots from src/assets/screens.
-// Without them the Showroom draws a title card.
+// Without them the Showroom draws a title card. Set `phoneHasStatusBar` when the phone screenshot
+// already shows the clock and battery, as app screenshots do; mobile-website captures do not.
 // `layers` on the client sites and DeVoc OS are my reading of the resume, so correct them.
 const shot = (name) => new URL(`./assets/screens/${name}.jpg`, import.meta.url).href;
 
@@ -160,8 +161,8 @@ export const projects = [
     device: 'both',
     hue: 195,
     screen: shot('myskilldb'),
-    // The mobile website, standing in until there are screenshots of the app itself.
     phoneScreen: shot('myskilldb-phone'),
+    phoneHasStatusBar: true,
   },
   {
     id: 'alhind',
@@ -178,6 +179,8 @@ export const projects = [
     layers: ['mobile', 'api'],
     device: 'phone',
     hue: 230,
+    phoneScreen: shot('alhind-phone'),
+    phoneHasStatusBar: true,
   },
   {
     id: 'ateit',
@@ -194,15 +197,25 @@ export const projects = [
     screen: shot('ateit'),
     phoneScreen: shot('ateit-phone'),
   },
+  {
+    id: 'sinca',
+    name: 'Sinca Restaurant',
+    kind: 'Food-ordering app for restaurant staff',
+    where: 'Screl Info, 2022 to 2023',
+    summary:
+      'Staff pick a table, build the order from the menu and track it as a running order. I built Flutter features and back-end integrations for it.',
+    facts: ['Menus, tables and running orders', 'Flutter', 'On the App Store'],
+    links: [{ label: 'App Store', href: 'https://apps.apple.com/us/app/sinca-restaurant/id1633389064', type: 'appstore' }],
+    layers: ['mobile'],
+    device: 'phone',
+    hue: 8,
+    phoneScreen: shot('sinca-phone'),
+    phoneHasStatusBar: true,
+  },
 ];
 
 // Smaller pieces of work, shown as a short list.
 export const moreWork = [
-  {
-    name: 'Sinca Restaurant',
-    note: 'Restaurant food-ordering app, built at Screl Info.',
-    links: [{ label: 'App Store', href: 'https://apps.apple.com/us/app/sinca-restaurant/id1633389064', type: 'appstore' }],
-  },
   {
     name: 'Ma Hawa',
     note: 'Website for a UAE drinking-water brand. In progress.',
