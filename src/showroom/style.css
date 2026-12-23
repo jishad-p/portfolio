@@ -1,0 +1,372 @@
+/* Showroom: every project takes the stage in its own colour; the paperwork waits on a light desk below.
+   Layout: fixed 3D stage on the right, one full-height bay of words per project on the left. */
+@property --stage {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #1f2634;
+}
+@property --glow {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #a9b8d6;
+}
+
+:root {
+  --white: #ffffff;
+  --desk: #eceef1;
+  --ink: #14161b;
+  --chrome: #666c77;
+  --line: #c8ccd3;
+
+  --face: 'Archivo Variable', 'Helvetica Neue', Arial, system-ui, sans-serif;
+  --gutter: clamp(20px, 4.5vw, 72px);
+
+  --step--1: 0.875rem;
+  --step-0: 1.0625rem;
+  --step-1: 1.25rem;
+  --step-2: clamp(1.6rem, 1.1rem + 1.7vw, 2.4rem);
+  --step-3: clamp(2.1rem, 1rem + 3.2vw, 4rem);
+
+  transition:
+    --stage 0.9s ease,
+    --glow 0.9s ease;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--stage);
+  color: var(--white);
+  font: 400 var(--step-0) / 1.55 var(--face);
+  -webkit-font-smoothing: antialiased;
+}
+/* The stage light */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(58% 60% at 72% 46%, color-mix(in oklab, var(--glow) 38%, transparent), transparent 72%);
+}
+#stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+}
+
+:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.skip {
+  position: absolute;
+  left: var(--gutter);
+  top: -4rem;
+  z-index: 10;
+  padding: 0.5rem 0.875rem;
+  background: var(--white);
+  color: var(--ink);
+}
+.skip:focus {
+  top: 0.75rem;
+}
+
+.wide {
+  font-stretch: 125%;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+/* ---------- Top bar ---------- */
+.bar {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1.5rem;
+  padding: 26px var(--gutter);
+}
+.bar__name {
+  font-weight: 700;
+  font-stretch: 112%;
+  text-decoration: none;
+}
+.bar nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  font-size: var(--step--1);
+  font-weight: 500;
+}
+.bar nav a {
+  text-decoration: none;
+  padding-block: 0.25rem;
+  border-bottom: 2px solid transparent;
+}
+.bar nav a:hover {
+  border-bottom-color: currentColor;
+}
+
+/* ---------- The floor: one bay per project ---------- */
+.floor {
+  position: relative;
+  z-index: 1;
+}
+.bay {
+  min-height: 100vh;
+  min-height: 100svh;
+  display: grid;
+  align-content: center;
+  padding: 110px var(--gutter) 130px;
+}
+.bay__text {
+  width: min(45%, 580px);
+}
+.bay h1,
+.bay h2 {
+  font-stretch: 125%;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.bay h1 {
+  font-size: clamp(2.2rem, 0.9rem + 3.3vw, 4.1rem);
+}
+.bay h2 {
+  font-size: var(--step-3);
+}
+.bay__kind {
+  margin-top: 1rem;
+  font-size: var(--step-1);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.bay__where {
+  font-size: var(--step--1);
+  opacity: 0.8;
+  margin-top: 0.2rem;
+}
+.bay__summary {
+  max-width: 46ch;
+  margin-top: 1.25rem;
+}
+.bay__facts {
+  display: grid;
+  gap: 0.3rem;
+  margin-top: 1.1rem;
+  font-size: var(--step--1);
+  font-weight: 500;
+}
+.bay__facts li {
+  padding-left: 1.2rem;
+  background: linear-gradient(currentColor, currentColor) 0 0.7em / 0.6rem 2px no-repeat;
+}
+.go-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin-top: 1.75rem;
+}
+.go {
+  display: inline-block;
+  padding: 0.6rem 1.1rem;
+  border: 1.5px solid rgba(255, 255, 255, 0.75);
+  border-radius: 999px;
+  font-size: var(--step--1);
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+.go:hover,
+.go--solid {
+  background: var(--white);
+  border-color: var(--white);
+  color: var(--stage);
+}
+.go--solid:hover {
+  background: transparent;
+  color: var(--white);
+}
+.mail {
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
+
+/* ---------- Line-up: where you are on the floor ---------- */
+.lineup {
+  position: fixed;
+  left: var(--gutter);
+  right: var(--gutter);
+  bottom: 22px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.4rem;
+  font-size: 0.8125rem;
+}
+.lineup a {
+  padding-top: 0.55rem;
+  border-top: 2px solid rgba(255, 255, 255, 0.22);
+  color: rgba(255, 255, 255, 0.68);
+  text-decoration: none;
+}
+.lineup a:hover {
+  color: var(--white);
+}
+.lineup a[aria-current] {
+  border-top-color: var(--white);
+  color: var(--white);
+  font-weight: 600;
+}
+
+/* ---------- The desk: everything that isn't a showpiece ---------- */
+.office {
+  position: relative;
+  z-index: 3;
+  background: var(--desk);
+  color: var(--ink);
+  border-radius: 28px 28px 0 0;
+  color-scheme: light;
+}
+.office > section {
+  max-width: 1180px;
+  margin-inline: auto;
+  padding: clamp(48px, 9vh, 104px) var(--gutter);
+}
+.office > section + section {
+  border-top: 1px solid var(--line);
+}
+.office h2 {
+  font-size: var(--step-2);
+  font-stretch: 125%;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+.office h3 {
+  font-size: var(--step-1);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.roles {
+  display: grid;
+  gap: 2.5rem;
+  margin-top: 2.5rem;
+}
+.role {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  gap: 0.5rem 2rem;
+}
+.role__when {
+  font-size: var(--step--1);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding-top: 0.2rem;
+}
+.role__where {
+  color: var(--chrome);
+  font-size: var(--step--1);
+}
+.role ul {
+  display: grid;
+  gap: 0.35rem;
+  max-width: 62ch;
+  margin-top: 0.75rem;
+}
+.role li {
+  padding-left: 1.2rem;
+  background: linear-gradient(var(--ink), var(--ink)) 0 0.72em / 0.6rem 2px no-repeat;
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.25rem;
+  margin-top: 0.75rem;
+  font-size: var(--step--1);
+  font-weight: 600;
+}
+.links a {
+  text-underline-offset: 4px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 2rem 2.5rem;
+  margin-top: 2.25rem;
+}
+.grid p {
+  margin-top: 0.35rem;
+  color: var(--chrome);
+  font-size: var(--step--1);
+  max-width: 42ch;
+}
+.grid .item + .item {
+  margin-top: 1.4rem;
+}
+
+.contact {
+  background: var(--ink);
+  color: var(--white);
+  color-scheme: dark;
+}
+.contact__inner {
+  max-width: 1180px;
+  margin-inline: auto;
+  padding: clamp(56px, 11vh, 128px) var(--gutter) 40px;
+}
+.contact h2 {
+  max-width: 18ch;
+}
+.contact .big {
+  display: inline-block;
+  margin-top: 1.5rem;
+  font-size: clamp(1.2rem, 0.7rem + 2.2vw, 2.4rem);
+  font-stretch: 112%;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  text-underline-offset: 6px;
+}
+.contact .links {
+  margin-top: 1.25rem;
+}
+.contact small {
+  display: block;
+  margin-top: clamp(40px, 8vh, 88px);
+  font-size: var(--step--1);
+  opacity: 0.7;
+}
+
+/* ---------- Phones: stage on top, words slide up over it ---------- */
+@media (max-width: 860px) {
+  body::before {
+    background: radial-gradient(90% 46% at 50% 30%, color-mix(in oklab, var(--glow) 38%, transparent), transparent 72%);
+  }
+  .bay {
+    align-content: end;
+    padding: 46vh 0 0;
+    padding-top: 46svh;
+  }
+  .bay__text {
+    width: 100%;
+    padding: 44px var(--gutter) 64px;
+    background: linear-gradient(to bottom, transparent, var(--stage) 44px);
+  }
+  .lineup {
+    display: none;
+  }
+  .role {
+    grid-template-columns: 1fr;
+  }
+}

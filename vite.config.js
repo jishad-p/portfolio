@@ -1,0 +1,19 @@
+import { defineConfig } from 'vite';
+import { resolve } from 'node:path';
+
+const page = (name) => resolve(import.meta.dirname, name);
+
+export default defineConfig({
+  base: './',
+  build: {
+    target: 'es2022',
+    rolldownOptions: {
+      input: {
+        index: page('index.html'),
+        layers: page('layers/index.html'),
+        showroom: page('showroom/index.html'),
+        route: page('route/index.html'),
+      },
+    },
+  },
+});

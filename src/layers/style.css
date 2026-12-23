@@ -1,0 +1,416 @@
+/* Layers: the resume's own ink and highlighter, on cool paper.
+   Layout: content scrolls in the left column, the stack stays pinned on the right. */
+:root {
+  --paper: #f3f5f8;
+  --sheet: #ffffff;
+  --ink: #131a2b;
+  --slate: #566078;
+  --rule: #cfd6e1;
+  --marker: #eae23a;
+
+  --display: 'Bricolage Grotesque Variable', 'Arial Narrow', system-ui, sans-serif;
+  --text: 'Instrument Sans Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --step--1: 0.875rem;
+  --step-0: 1.0625rem;
+  --step-1: 1.3125rem;
+  --step-2: 1.75rem;
+  --step-3: clamp(2rem, 1.4rem + 2vw, 2.75rem);
+  --step-4: clamp(2.5rem, 1.2rem + 4.6vw, 4.5rem);
+
+  --gutter: clamp(20px, 4vw, 56px);
+  color-scheme: light;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 var(--step-0) / 1.55 var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+.skip {
+  position: absolute;
+  left: var(--gutter);
+  top: -4rem;
+  z-index: 10;
+  padding: 0.5rem 0.875rem;
+  background: var(--ink);
+  color: var(--paper);
+}
+.skip:focus {
+  top: 0.75rem;
+}
+
+/* ---------- Frame ---------- */
+.shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 0.74fr);
+  gap: clamp(24px, 4vw, 64px);
+  max-width: 1320px;
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+.content {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+}
+.legend {
+  grid-column: 2;
+  grid-row: 1;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  padding-block: 20px 28px;
+}
+.legend canvas {
+  width: 100%;
+  height: 100%;
+}
+.legend__caption {
+  min-height: 3.1em;
+  font-size: var(--step--1);
+  line-height: 1.5;
+  color: var(--slate);
+  text-align: center;
+  max-width: 34ch;
+  margin-inline: auto;
+}
+.legend__caption b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.legend__caption .swatch {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 0.35em;
+  background: var(--marker);
+  outline: 1.5px solid var(--ink);
+  border-radius: 2px;
+  vertical-align: -0.05em;
+}
+
+/* ---------- Top bar ---------- */
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  padding-block: 28px;
+}
+.top__name {
+  font: 700 var(--step-1) / 1.1 var(--display);
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+.top nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  font-size: var(--step--1);
+  font-weight: 500;
+}
+.top nav a {
+  text-decoration: none;
+  padding-block: 0.25rem;
+  border-bottom: 2px solid transparent;
+}
+.top nav a:hover {
+  border-bottom-color: var(--ink);
+}
+
+/* ---------- Intro ---------- */
+.intro {
+  padding-block: clamp(32px, 7vh, 88px) clamp(56px, 10vh, 120px);
+}
+.intro h1 {
+  font: 700 var(--step-4) / 0.98 var(--display);
+  font-stretch: 88%;
+  letter-spacing: -0.035em;
+  max-width: 15ch;
+}
+.intro__who {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+  margin-top: clamp(28px, 5vh, 48px);
+}
+.portrait {
+  position: relative;
+  width: 104px;
+  margin: 0 12px 12px 0;
+}
+.portrait::before {
+  content: '';
+  position: absolute;
+  inset: 12px -12px -12px 12px;
+  background: var(--marker);
+}
+.portrait img {
+  position: relative;
+  width: 104px;
+  height: 104px;
+  object-fit: cover;
+}
+.intro__who p {
+  max-width: 50ch;
+}
+.intro__status {
+  margin-top: 0.75rem;
+  font-weight: 600;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  margin-top: 1.75rem;
+}
+.button {
+  display: inline-block;
+  padding: 0.7rem 1.15rem;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: 4px;
+}
+.button:hover {
+  background: #26314d;
+}
+.plain {
+  font-weight: 600;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--marker);
+}
+.plain:hover {
+  text-decoration-color: var(--ink);
+}
+
+/* ---------- Sections ---------- */
+.block {
+  padding-block: clamp(48px, 9vh, 96px);
+  border-top: 2px solid var(--ink);
+}
+.block > h2 {
+  font: 700 var(--step-3) / 1.05 var(--display);
+  letter-spacing: -0.03em;
+}
+.block > .lede {
+  max-width: 52ch;
+  margin-top: 0.75rem;
+  color: var(--slate);
+}
+
+/* A row is one project, role or skill group. The current one carries the marker. */
+.rows {
+  margin-top: clamp(24px, 4vh, 40px);
+}
+.row {
+  position: relative;
+  padding: 28px 0 28px 22px;
+  border-top: 1px solid var(--rule);
+}
+.row::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 28px;
+  bottom: 28px;
+  width: 6px;
+  background: var(--marker);
+  transform: scaleY(0);
+  transform-origin: top;
+  transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.row.is-current::before {
+  transform: scaleY(1);
+}
+.row__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1.5rem;
+}
+.row h3 {
+  font: 700 var(--step-2) / 1.1 var(--display);
+  letter-spacing: -0.025em;
+}
+.row__meta {
+  font-size: var(--step--1);
+  color: var(--slate);
+  font-variant-numeric: tabular-nums;
+}
+.row__kind {
+  margin-top: 0.2rem;
+  font-weight: 600;
+}
+.row__body {
+  max-width: 58ch;
+  margin-top: 0.75rem;
+}
+.row ul.points {
+  display: grid;
+  gap: 0.4rem;
+  max-width: 60ch;
+  margin-top: 0.75rem;
+}
+.row ul.points li {
+  padding-left: 1.1rem;
+  background: linear-gradient(var(--ink), var(--ink)) 0 0.72em / 0.45rem 2px no-repeat;
+}
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin-top: 0.75rem;
+  font-size: var(--step--1);
+  color: var(--slate);
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin-top: 0.9rem;
+  font-size: var(--step--1);
+  font-weight: 600;
+}
+.links a {
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--marker);
+}
+.links a:hover {
+  text-decoration-color: var(--ink);
+}
+.built {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 1rem;
+  font-size: var(--step--1);
+}
+.built__label {
+  color: var(--slate);
+  margin-right: 0.25rem;
+}
+.built span.chip {
+  padding: 0.1rem 0.5rem;
+  background: var(--marker);
+  font-weight: 600;
+}
+
+/* Skills rows are tighter: name on the left, tools on the right. */
+.row--skill {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr);
+  gap: 0.25rem 1.5rem;
+  padding-block: 18px;
+}
+.row--skill::before {
+  top: 18px;
+  bottom: 18px;
+}
+.row--skill h3 {
+  font-size: var(--step-1);
+}
+.row--skill p {
+  max-width: 52ch;
+}
+
+/* Small print: recognition, education, volunteering. */
+.notes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 28px 40px;
+  margin-top: clamp(24px, 4vh, 40px);
+}
+.notes h3 {
+  font: 700 var(--step-1) / 1.2 var(--display);
+  letter-spacing: -0.015em;
+}
+.notes p {
+  margin-top: 0.35rem;
+  color: var(--slate);
+  font-size: var(--step--1);
+  max-width: 44ch;
+}
+.notes .group + .group {
+  margin-top: 1.25rem;
+}
+
+.contact .mail {
+  display: inline-block;
+  margin-top: 1.25rem;
+  font: 700 clamp(1.35rem, 0.9rem + 2vw, 2.25rem) / 1.15 var(--display);
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 6px;
+  text-decoration-color: var(--marker);
+}
+.contact .mail:hover {
+  text-decoration-color: var(--ink);
+}
+
+.foot {
+  padding-block: 28px 40px;
+  border-top: 1px solid var(--rule);
+  font-size: var(--step--1);
+  color: var(--slate);
+}
+
+/* ---------- Narrow screens: the stack sits under the headline and scrolls away ---------- */
+@media (max-width: 920px) {
+  .shell {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .content {
+    display: contents;
+  }
+  .top {
+    order: 1;
+  }
+  .intro {
+    order: 2;
+    padding-bottom: 8px;
+  }
+  .legend {
+    order: 3;
+    position: static;
+    height: min(118vw, 520px);
+    padding-block: 0 32px;
+  }
+  main {
+    order: 4;
+  }
+  .foot {
+    order: 5;
+  }
+  .row--skill {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 480px) {
+  .intro__who {
+    grid-template-columns: 1fr;
+  }
+}
