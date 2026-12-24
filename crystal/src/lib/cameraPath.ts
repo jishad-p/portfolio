@@ -1,17 +1,19 @@
 // The flight path. Two splines: where the camera is, and what it looks at.
 //
 // There is one keyframe for every 10% of scroll and the splines are sampled uniformly, so keyframe
-// N is reached at scroll N / 10. Zone boundaries (20%, 50%, 80%) therefore sit exactly on keyframes
-// 2, 5 and 8, and the spacing between keyframes sets the speed: close together is slow, far apart is fast.
+// N is reached at scroll N / 10. Zone boundaries (10%, 40%, 50%, 80%) therefore sit exactly on
+// keyframes 1, 4, 5 and 8, and the spacing between keyframes sets the speed: close together is slow, far apart is fast.
 
 import { CatmullRomCurve3, MathUtils, Vector3, type Vector3Tuple } from 'three';
 
-/** Where the zone 1 centrepiece stands. */
+/** Where the portrait monolith stands. */
 export const HERO_ANCHOR: Vector3Tuple = [0, 0.3, 0];
-/** Centre of the zone 4 particle field. */
+/** The skill crystals circle the monolith at this radius, level with its base. */
+export const ORBIT = { radius: 2.2, y: -1.25 };
+/** Centre of the contact particle field. */
 export const FIELD_ANCHOR: Vector3Tuple = [0, 0.8, -78];
 /**
- * Zone 3 stands its blocks in a level row along the camera's right. A block on show at scroll `at`
+ * The project vault stands its blocks in a level row along the camera's right. A block on show at scroll `at`
  * sits `lead` further along the path, `side` metres out from it, at `height`. Keep `lead` equal to
  * the gap between vault stops (data/zones.ts): then the block before the one on show is level with
  * the camera and out of frame.
@@ -22,19 +24,20 @@ const spline = (points: Vector3[]) => new CatmullRomCurve3(points, false, 'centr
 const at = (x: number, y: number, z: number) => new Vector3(x, y, z);
 
 export const positionCurve = spline([
-  // Zone 1, intro: open on the monolith, then arc to its right while closing in.
+  // Intro: open on the monolith and close in on the portrait.
   at(0, 0.5, 7.8),
   at(2.2, 0.8, 5.4),
-  // Zone 2, experience: slip past the monolith and weave down the corridor of shards.
-  at(3.2, 0.4, 0.4),
-  at(1.2, 0.1, -10),
-  at(-1.4, -0.2, -21),
-  // Zone 3, projects: sink below the corridor and glide along the row of blocks.
+  // Skills: crane up and circle a third of the way round, looking down on the orbit at the monolith's base.
+  at(5, 2.9, 6.5),
+  at(8.2, 2.9, 1),
+  // Experience begins here: leave the orbit and run down the corridor to the vault.
+  at(6.8, 2.9, -4.6),
+  // Projects: sink a little and glide along the row of blocks.
   at(0.2, -0.9, -32),
   at(-0.6, -1.9, -41),
   at(-0.4, -2, -50),
   at(0, -2, -59),
-  // Zone 4, contact: rise, slow down and settle in front of the particle field.
+  // Contact: rise, slow down and settle in front of the particle field.
   at(0, -0.4, -64.5),
   at(0, 0.8, -67),
 ]);
@@ -70,19 +73,19 @@ export const rowPoint = (progress: number, extraSide = 0, lift = 0) =>
   stationOnPath(progress, { lead: VAULT_ROW.lead, side: VAULT_ROW.side + extraSide }).setY(VAULT_ROW.height + lift);
 
 export const targetCurve = spline([
-  // Zone 1: hold on the monolith.
+  // Intro: hold on the portrait.
   at(...HERO_ANCHOR),
   at(...HERO_ANCHOR),
-  // Zone 2: look down the corridor, a few metres ahead of the camera.
-  at(0.6, 0, -9),
-  at(0, 0, -20),
-  at(0, -0.5, -31),
-  // Zone 3: turn to the row, so the block on show is centred on any screen shape.
+  // Skills: look lower, so the orbit at the monolith's base sits in the middle of the frame.
+  at(0, -1.2, 0),
+  at(0, -1.2, 0),
+  at(0, -1.2, 0),
+  // Projects: turn to the row, so the block on show is centred on any screen shape.
   rowPoint(0.5),
   rowPoint(0.6),
   rowPoint(0.7),
   rowPoint(0.8),
-  // Zone 4: swing back to the field and hold.
+  // Contact: swing back to the field and hold.
   at(...FIELD_ANCHOR),
   at(...FIELD_ANCHOR),
 ]);

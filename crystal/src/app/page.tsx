@@ -1,6 +1,6 @@
 import { SceneLoader } from '@/components/canvas/SceneLoader';
 import { HudFrame } from '@/components/hud/HudFrame';
-import { ContactPanel, CorridorPanel, HeroPanel, VaultPanel } from '@/components/hud/ZonePanels';
+import { ContactPanel, CorridorPanel, HeroPanel, SkillsPanel, VaultPanel } from '@/components/hud/ZonePanels';
 import { ZoneSection } from '@/components/hud/ZoneSection';
 
 // Three layers, back to front: the fixed canvas, the zone panels (the resume, as real HTML), and
@@ -12,6 +12,9 @@ export default function Page() {
       <main>
         <ZoneSection id="hero">
           <HeroPanel />
+        </ZoneSection>
+        <ZoneSection id="skills">
+          <SkillsPanel />
         </ZoneSection>
         <ZoneSection id="corridor">
           <CorridorPanel />

@@ -28,10 +28,13 @@ export function setLenis(lenis: Lenis | null) {
   engine.lenis = lenis;
 }
 
-/** Glide the page to a scroll progress between 0 and 1. Falls back to a native jump before Lenis is up. */
-export function scrollToProgress(progress: number) {
+/**
+ * Glide the page to a scroll progress between 0 and 1. With `hold`, the glide finishes even if the
+ * wheel keeps turning. Falls back to a native jump before Lenis is up.
+ */
+export function scrollToProgress(progress: number, seconds = 1.6, hold = false) {
   const max = document.documentElement.scrollHeight - window.innerHeight;
   const top = Math.max(0, Math.min(1, progress)) * max;
-  if (engine.lenis) engine.lenis.scrollTo(top, { duration: 1.6 });
+  if (engine.lenis) engine.lenis.scrollTo(top, { duration: seconds, lock: hold });
   else window.scrollTo({ top });
 }

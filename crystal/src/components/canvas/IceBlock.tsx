@@ -212,10 +212,9 @@ export type IceBlockProps = {
   hovered?: boolean;
   /**
    * Lets the frost clear as the camera comes close, with nobody pointing: at `near` metres the
-   * glass is `clarity` clear (0 to 1), by `far` metres it is fully frosted again. With `refreeze`,
-   * the frost also returns once the camera is closer than that, so a fly-past is not a wall of picture.
+   * glass is `clarity` clear (0 to 1), by `far` metres it is fully frosted again.
    */
-  defrost?: { near: number; far: number; clarity: number; refreeze?: number };
+  defrost?: { near: number; far: number; clarity: number };
   /** Id of an HTML caption (see WorldLabels) to hang from the lower-left corner. */
   captionId?: string;
   onHoverChange?: (hovered: boolean) => void;
@@ -291,11 +290,7 @@ export function IceBlock({
     hover.current = damp(hover.current, hovered ? 1 : 0, 5, dt);
 
     // The frost clears for whoever is closest: the camera, or the pointer.
-    let closeness = 0;
-    if (defrost) {
-      closeness = (1 - smoothstep(distance, defrost.near, defrost.far)) * defrost.clarity;
-      if (defrost.refreeze) closeness *= smoothstep(distance, defrost.refreeze - 1.2, defrost.refreeze);
-    }
+    const closeness = defrost ? (1 - smoothstep(distance, defrost.near, defrost.far)) * defrost.clarity : 0;
     clarity.current = damp(clarity.current, Math.max(hover.current, closeness), 4, dt);
 
     // At rest: a slow bob.

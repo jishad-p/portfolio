@@ -10,11 +10,8 @@ import { IceBlock, type IceSize, useIce } from './IceBlock';
 const SIZE: IceSize = [2, 2.75, 0.5];
 /** The portrait is 3:4. It sits low in the block, so the forearms rest near the bottom edge. */
 const PHOTO = { width: 1.68, height: 2.24, y: -0.13 };
-/**
- * Soft but recognisable from the first screen and crisp as the camera closes in. It frosts over again
- * as the camera swings past at arm's length, where the photo would otherwise fill half the screen.
- */
-const DEFROST = { near: 6, far: 14, clarity: 0.92, refreeze: 4.8 };
+/** Soft but recognisable from the first screen, crisp by the time the camera has closed in. */
+const DEFROST = { near: 6, far: 14, clarity: 0.92 };
 
 const prepare = (texture: Texture | Texture[]) => {
   for (const each of Array.isArray(texture) ? texture : [texture]) {
@@ -80,6 +77,7 @@ function Viewfinder() {
 /**
  * Zone 1. The portrait, sealed in the largest block of ice in the scene.
  * It starts lightly frosted and clears as the camera closes in; pointing at it clears it at once.
+ * In zone 2 it stays where it is, as the centre the skill crystals circle.
  */
 export function HeroMonolith({ transmission }: { transmission: boolean }) {
   const [hovered, setHovered] = useState(false);

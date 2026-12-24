@@ -9,7 +9,7 @@ import Lenis from 'lenis';
 import { BlendFunction } from 'postprocessing';
 import { Component, type ReactNode, Suspense, useEffect } from 'react';
 import { WorldLabels } from '@/components/hud/WorldLabels';
-import { zoneAt } from '@/data/zones';
+import { skillAt, zoneAt } from '@/data/zones';
 import { pointer, scroll, setLenis } from '@/lib/frameState';
 import { QUALITY, useQualityTier } from '@/lib/quality';
 import { useScene } from '@/lib/store';
@@ -18,6 +18,7 @@ import { CameraRig } from './CameraRig';
 import { ContactField } from './ContactField';
 import { HeroMonolith } from './HeroMonolith';
 import { ProjectVault } from './ProjectVault';
+import { SkillOrbit } from './SkillOrbit';
 
 const VOID = '#05070A';
 const FOG = '#0B1018';
@@ -47,8 +48,11 @@ function useSmoothScroll() {
     const report = (self: ScrollTrigger) => {
       scroll.progress = self.progress;
       scroll.velocity = self.getVelocity();
+      const state = useScene.getState();
       const zone = zoneAt(self.progress).id;
-      if (zone !== useScene.getState().zone) useScene.getState().setZone(zone);
+      if (zone !== state.zone) state.setZone(zone);
+      const skill = skillAt(self.progress);
+      if (skill !== state.skillStep) state.setSkillStep(skill);
     };
     // No trigger element: this one tracks the whole page, top to bottom.
     const track = ScrollTrigger.create({ start: 0, end: 'max', onUpdate: report, onRefresh: report });
@@ -166,9 +170,10 @@ export default function SceneCanvas() {
           <Suspense fallback={null}>
             {quality.transmission && <StudioReflections />}
             <HeroMonolith transmission={quality.transmission} />
-            {/* Zone 2, the experience corridor, mounts here. */}
+            {/* The experience corridor will mount here. */}
             <ProjectVault transmission={quality.transmission} />
           </Suspense>
+          <SkillOrbit />
           <ContactField count={quality.fieldCount} />
 
           {quality.postProcessing && <PostProcessing />}

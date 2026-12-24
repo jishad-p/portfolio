@@ -25,9 +25,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
         {children}
         {/* Without scripts nothing switches zones, so lay the panels out as an ordinary page. */}
         <noscript>
-          <style>
-            {'.zone-panel{position:static!important;opacity:1!important}.scroll-window{opacity:1!important}main>section{height:auto!important}'}
-          </style>
+          <style>{'.zone-panel{position:static!important;opacity:1!important}main>section{height:auto!important}'}</style>
         </noscript>
       </body>
     </html>

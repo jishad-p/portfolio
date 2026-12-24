@@ -93,6 +93,33 @@ export const layers: Layer[] = [
   },
 ];
 
+export type SkillGroup = { id: string; name: string; skills: string[] };
+
+/** The Skills section of the resume, group for group and word for word. */
+export const skills: SkillGroup[] = [
+  { id: 'mobile', name: 'Mobile', skills: ['Flutter', 'Dart', 'Android', 'iOS'] },
+  { id: 'frontend', name: 'Frontend', skills: ['Next.js', 'JavaScript', 'HTML', 'CSS'] },
+  {
+    id: 'backend',
+    name: 'Backend',
+    skills: ['Python', 'Django REST Framework (DRF)', 'ASP.NET MVC Web API', 'REST APIs'],
+  },
+  {
+    id: 'security',
+    name: 'Security',
+    skills: ['JWT (JSON Web Token) Authentication', 'Role-Based Access Control (RBAC)'],
+  },
+  { id: 'databases', name: 'Databases', skills: ['PostgreSQL', 'MySQL', 'Firebase Firestore', 'Supabase', 'Neon'] },
+  { id: 'deployment', name: 'Deployment', skills: ['Vercel', 'Render', 'VPS Hosting', 'cPanel'] },
+  {
+    id: 'publishing',
+    name: 'App Publishing',
+    skills: ['Google Play Console', 'App Store Connect', 'Android Studio', 'Xcode'],
+  },
+  { id: 'tools', name: 'Tools', skills: ['Git', 'API Integration', 'Debugging', 'System Architecture'] },
+  { id: 'ai', name: 'AI Tools', skills: ['Prompt Engineering', 'OpenAI Codex', 'Claude Code', 'Google Antigravity'] },
+];
+
 export const otherSkills = [
   { name: 'Working tools', tools: ['Git', 'API integration', 'Debugging', 'System architecture'] },
   { name: 'AI tools', tools: ['Prompt engineering', 'OpenAI Codex', 'Claude Code', 'Google Antigravity'] },

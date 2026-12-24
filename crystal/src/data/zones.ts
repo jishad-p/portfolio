@@ -2,11 +2,11 @@
 // The HTML panels and the 3D scene both read from this file, so they cannot drift apart.
 // Kept free of three.js imports so the HUD can use it without pulling in the 3D bundle.
 
-import { education, experience, moreWork, person, projects, recognition, type Project } from './resume';
+import { education, experience, moreWork, person, projects, recognition, skills, type Project } from './resume';
 
 const project = (id: string) => projects.find((entry) => entry.id === id)!;
 
-export type ZoneId = 'hero' | 'corridor' | 'vault' | 'contact';
+export type ZoneId = 'hero' | 'skills' | 'corridor' | 'vault' | 'contact';
 
 export type Zone = {
   id: ZoneId;
@@ -20,14 +20,15 @@ export type Zone = {
 
 /** The camera keyframes in lib/cameraPath.ts are spaced so these boundaries fall exactly on a keyframe. */
 export const ZONES: readonly Zone[] = [
-  { id: 'hero', label: 'Intro', start: 0, end: 0.2, home: 0 },
-  { id: 'corridor', label: 'Experience', start: 0.2, end: 0.5, home: 0.215 },
+  { id: 'hero', label: 'Intro', start: 0, end: 0.1, home: 0 },
+  { id: 'skills', label: 'Skills', start: 0.1, end: 0.4, home: 0.17 },
+  { id: 'corridor', label: 'Experience', start: 0.4, end: 0.5, home: 0.43 },
   { id: 'vault', label: 'Projects', start: 0.5, end: 0.8, home: 0.52 },
   { id: 'contact', label: 'Contact', start: 0.8, end: 1, home: 1 },
 ];
 
 /** Length of the whole journey in viewport heights. Raise it for a slower flight. */
-export const SCROLL_SPAN_VH = 900;
+export const SCROLL_SPAN_VH = 1100;
 
 export function zoneAt(progress: number): Zone {
   return ZONES.find((zone) => progress < zone.end) ?? ZONES[ZONES.length - 1];
@@ -44,7 +45,24 @@ export function zoneHeight(zone: Zone): string {
 const stations = (count: number, from: number, to: number) =>
   Array.from({ length: count }, (_, i) => from + ((to - from) * i) / Math.max(1, count - 1));
 
-/* Zone 2: experience corridor ------------------------------------------------------------ */
+/* Zone 2: skill orbit --------------------------------------------------------------------- */
+
+/** Scroll progress at which each skill group, in resume order, turns to the front of the orbit. */
+export const skillStops = stations(skills.length, 0.17, 0.385);
+
+/** The skill group in front at a given scroll progress: the last stop the scroll has reached. */
+export function skillAt(progress: number): number {
+  const gap = skillStops[1] - skillStops[0];
+  return Math.max(0, Math.min(skills.length - 1, Math.floor((progress - skillStops[0]) / gap + 0.5)));
+}
+
+/** The most skills any one group has. That many labels are kept ready in the scene. */
+export const MOST_SKILLS = Math.max(...skills.map((group) => group.skills.length));
+
+/** How a skill group is named in the shared hover state, so it cannot collide with a project id. */
+export const skillHoverId = (groupId: string) => `skill:${groupId}`;
+
+/* Zone 3: experience corridor ------------------------------------------------------------ */
 
 export type ShardKind = 'work' | 'lead' | 'certification' | 'award' | 'education' | 'volunteering';
 
@@ -104,10 +122,10 @@ const shardOrder: Omit<Shard, 'at'>[] = [
 
 export const corridorShards: Shard[] = shardOrder.map((shard, i) => ({
   ...shard,
-  at: stations(shardOrder.length, 0.225, 0.485)[i],
+  at: stations(shardOrder.length, 0.41, 0.49)[i],
 }));
 
-/* Zone 3: project vault ------------------------------------------------------------------ */
+/* Zone 4: project vault ------------------------------------------------------------------ */
 
 export type VaultSlot = {
   project: Project;
@@ -124,7 +142,7 @@ export const vaultSlots: VaultSlot[] = vaultOrder.map((id, i) => ({
   at: stations(vaultOrder.length, 0.52, 0.77)[i],
 }));
 
-/* Zone 4: contact field ------------------------------------------------------------------ */
+/* Zone 5: contact field ------------------------------------------------------------------ */
 
 export type ContactLink = {
   id: string;
