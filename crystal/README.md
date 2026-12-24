@@ -27,8 +27,8 @@ a spline through five zones. The split lives in `src/data/zones.ts`.
 
 | Zone | Scroll | In the scene | Resume content |
 | --- | --- | --- | --- |
-| 1. Intro | 0 to 10% | The portrait, sealed in a glass monolith | Name, title, summary and availability |
-| 2. Skills | 10 to 40% | Nine crystals orbiting the monolith, one for each skill group | The Skills section of the resume, group for group: Mobile, Frontend, Backend, Security, Databases, Deployment, App Publishing, Tools, AI Tools |
+| 1. Intro | 0 to 10% | The portrait, sealed in a crystal of its own | Name, title, summary and availability |
+| 2. Skills | 10 to 40% | Nine crystals orbiting the portrait, one for each skill group, each carrying its skills as 3D logos | The Skills section of the resume, group for group: Mobile, Frontend, Backend, Security, Databases, Deployment, App Publishing, Tools, AI Tools |
 | 3. Experience | 40 to 50% | Nothing yet (ten shards planned) | Pinetree FZC, One Million Prompters, Ate-It, Farook College, Kerala State-level recognition, TEDx Farook College, Alhind Group, Screl Info, B.Voc, volunteering |
 | 4. Projects | 50 to 80% | Six glass blocks with the project's screens inside | NSS management app, DeVoc OS, Changan UAE, Bin Hilal Holdings, MySkillDB, Cassie Perfumes |
 | 5. Contact | 80 to 100% | A particle field that takes a shape for each link | Email, LinkedIn, GitHub, location, languages |
@@ -47,6 +47,17 @@ volunteering), so a certificate is not read as an employer.
   or a skill there and the orbit and the list both pick it up.
 - `src/data/zones.ts` decides what goes in which zone, in what order, and at which scroll position.
 - `src/lib/cameraPath.ts` is the flight path: one keyframe for every 10% of scroll.
+
+### Skill logos
+
+Each skill in the orbit is a 3D object made from its logo. The marks come from
+[Simple Icons](https://simpleicons.org) (CC0), in each brand's own colour, extruded straight back so
+the face of the logo is unchanged; brands whose colour is black are shown in their light version. The
+logos are trademarks of their owners and are used only to name the technology.
+
+Skills that are ideas (REST APIs, debugging and so on) have plain icons drawn for this site. So do
+OpenAI Codex and Google Antigravity, for which no openly licensed logo was available. The table that
+pairs each skill name with its mark is at the top of `src/components/canvas/skillIcons.ts`.
 
 ### Project screens
 
@@ -85,8 +96,9 @@ src/
       SceneCanvas.tsx       smooth scroll, the fixed canvas, fog, lights, post-processing
       CameraRig.tsx         scroll-linked camera, mouse lean, framing
       IceBlock.tsx          the frosted block itself: glass, cursor tilt, frost that clears
-      HeroMonolith.tsx      intro: the portrait in the largest block
-      SkillOrbit.tsx        skills: the crystals circling the monolith
+      HeroMonolith.tsx      intro: the portrait in its crystal
+      SkillOrbit.tsx        skills: the crystals circling the portrait
+      skillIcons.ts         a 3D object for each skill, built from its logo
       ProjectMonolith.tsx   projects: one project in a block
       ProjectCore.tsx       what is inside a project's block: screens, or a drawn card
       ProjectVault.tsx      places the six blocks along the path
@@ -129,7 +141,9 @@ src/
 
 - A block is frosted at a distance. It clears most of the way when the camera stops at it, and fully
   when it is pointed at. So the screens can be read without finding the hover, which phones do not have.
-- The portrait clears as the camera closes in.
+- The portrait has a shape of its own: a natural six-sided crystal with a pointed top, where the
+  project blocks are cut slabs. Its broad face is flat, so the glass frosts the photo but never bends
+  it. It clears as the camera closes in.
 - In the Skills zone the camera rises and circles the monolith. Each scroll stop turns the next skill
   group to the front of the orbit, where its skills fan out and are named. Pointing at a crystal, or at
   a row in the list, does the same, and choosing one scrolls to its stop.

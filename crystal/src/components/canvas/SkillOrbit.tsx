@@ -3,13 +3,15 @@
 import { useCursor } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { type RefObject, useRef } from 'react';
-import { type Group, MathUtils, type Mesh, type MeshStandardMaterial, Vector3 } from 'three';
+import { type Group, MathUtils, type Mesh, type MeshStandardMaterial, Quaternion, Vector3 } from 'three';
 import { type SkillGroup, skills } from '@/data/resume';
 import { MOST_SKILLS, skillHoverId, skillStops } from '@/data/zones';
 import { HERO_ANCHOR, ORBIT } from '@/lib/cameraPath';
 import { scroll, scrollToProgress, worldLabels } from '@/lib/frameState';
+import { usePrefersReducedMotion } from '@/lib/quality';
 import { useScene } from '@/lib/store';
 import { useActiveSkill } from '@/lib/useActiveSkill';
+import { skillIcon } from './skillIcons';
 
 const { damp, lerp, smoothstep } = MathUtils;
 
@@ -18,7 +20,9 @@ const STEP = (Math.PI * 2) / skills.length;
 /** The orbit unfolds out of the monolith as the scroll enters this stretch, and folds back after it. */
 const AWAKE = { from: 0.08, to: 0.43 };
 /** How far a group's skills fan out from it when it is at the front, in metres. */
-const FAN = 0.95;
+const FAN = 1.18;
+/** Height of a skill's logo when its group is at the front, and when it is tucked away, in metres. */
+const LOGO = { front: 0.44, tucked: 0.13 };
 
 /** Values the orbit works out once a frame and every group reads. */
 type Shared = {
@@ -28,6 +32,8 @@ type Shared = {
   wake: number;
   /** 0 to 1: whether the HTML labels should show. */
   labels: number;
+  /** Whether the scroll is in the Skills zone. Outside it, no group opens up. */
+  live: boolean;
 };
 
 /**
@@ -38,13 +44,15 @@ function fanAngles(count: number) {
   const right = Math.ceil(count / 2);
   const left = count - right;
   const spread = (n: number, centre: number) =>
-    Array.from({ length: n }, (_, i) => centre + (i - (n - 1) / 2) * MathUtils.degToRad(38));
+    Array.from({ length: n }, (_, i) => centre + (i - (n - 1) / 2) * MathUtils.degToRad(40));
   return [...spread(right, 0), ...spread(left, Math.PI)];
 }
 
 const cameraRight = new Vector3();
 const cameraUp = new Vector3();
 const point = new Vector3();
+const sway = new Quaternion();
+const UP = new Vector3(0, 1, 0);
 
 /** Puts an HTML label at a point in the scene. `side` says which edge of the label meets the point. */
 function placeLabel(
@@ -64,7 +72,7 @@ function placeLabel(
   const x = (point.x * 0.5 + 0.5) * size.width;
   const y = (0.5 - point.y * 0.5) * size.height;
   const anchor =
-    side === 'right' ? 'translate(14px, -50%)' : side === 'left' ? 'translate(calc(-100% - 14px), -50%)' : 'translate(-50%, 0)';
+    side === 'right' ? 'translate(58px, -50%)' : side === 'left' ? 'translate(calc(-100% - 58px), -50%)' : 'translate(-50%, 0)';
   label.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) ${anchor}`;
   // Long names wrap, and wrap toward the point they belong to.
   label.style.textAlign = side === 'left' ? 'right' : side === 'right' ? 'left' : 'center';
@@ -79,7 +87,7 @@ type SkillClusterProps = {
   shared: RefObject<Shared>;
 };
 
-/** One skill group: a crystal on the orbit, with a small shard for each skill in the group. */
+/** One skill group: a crystal on the orbit, with a 3D logo for each skill in the group. */
 function SkillCluster({ group, index, active, shared }: SkillClusterProps) {
   const setHovered = useScene((state) => state.setHovered);
   const core = useRef<Mesh>(null);
@@ -87,6 +95,7 @@ function SkillCluster({ group, index, active, shared }: SkillClusterProps) {
   const shards = useRef<(Mesh | null)[]>([]);
   const shardMaterials = useRef<(MeshStandardMaterial | null)[]>([]);
   const on = useRef(0);
+  const reducedMotion = usePrefersReducedMotion();
   const angles = fanAngles(group.skills.length);
   const hoverId = skillHoverId(group.id);
 
@@ -95,7 +104,7 @@ function SkillCluster({ group, index, active, shared }: SkillClusterProps) {
     const dt = Math.min(delta, 0.05);
     const { angle, wake, labels } = shared.current;
 
-    on.current = damp(on.current, active ? 1 : 0, 5, dt);
+    on.current = damp(on.current, active && shared.current.live ? 1 : 0, 5, dt);
     const lit = on.current;
 
     // Ride the orbit.
@@ -105,20 +114,22 @@ function SkillCluster({ group, index, active, shared }: SkillClusterProps) {
     core.current.rotation.y += dt * (0.25 + lit * 0.5);
     if (coreMaterial.current) coreMaterial.current.emissiveIntensity = 0.1 + lit * 0.9;
 
-    // The skills sit tucked against the crystal, and fan out in the plane facing the camera when it is in front.
+    // The logos sit tucked against the crystal, and fan out in the plane facing the camera when it is in front.
     cameraRight.setFromMatrixColumn(frame.camera.matrixWorld, 0);
     cameraUp.setFromMatrixColumn(frame.camera.matrixWorld, 1);
-    const reach = lerp(0.26, FAN, lit);
+    const reach = lerp(0.3, FAN, lit);
     shards.current.forEach((shard, k) => {
       if (!shard) return;
       shard.position
         .copy(core.current!.position)
         .addScaledVector(cameraRight, Math.cos(angles[k]) * reach)
         .addScaledVector(cameraUp, Math.sin(angles[k]) * reach * 0.8);
-      shard.scale.setScalar((0.55 + lit * 0.6) * wake);
-      shard.rotation.y -= dt * 0.6;
+      shard.scale.setScalar(lerp(LOGO.tucked, LOGO.front, lit) * wake);
+      // Face the camera so the logo reads, and rock a little so its depth shows.
+      const rock = reducedMotion ? 0 : Math.sin(frame.clock.elapsedTime * 0.7 + k * 1.7 + index) * 0.42;
+      shard.quaternion.copy(frame.camera.quaternion).multiply(sway.setFromAxisAngle(UP, rock));
       const material = shardMaterials.current[k];
-      if (material) material.emissiveIntensity = 0.08 + lit * 1.1;
+      if (material) material.emissiveIntensity = 0.25 + lit * 0.6;
     });
 
     // Only the group in front owns the labels.
@@ -159,26 +170,28 @@ function SkillCluster({ group, index, active, shared }: SkillClusterProps) {
         <octahedronGeometry args={[0.26, 0]} />
         <meshStandardMaterial ref={coreMaterial} flatShading color="#dcecf8" roughness={0.25} emissive="#8fb0cb" />
       </mesh>
-      {group.skills.map((skill, k) => (
-        <mesh
-          key={skill}
-          ref={(mesh) => {
-            shards.current[k] = mesh;
-          }}
-          scale={0}
-        >
-          <octahedronGeometry args={[0.07, 0]} />
-          <meshStandardMaterial
-            ref={(material) => {
-              shardMaterials.current[k] = material;
+      {group.skills.map((skill, k) => {
+        const icon = skillIcon(skill);
+        return (
+          <mesh
+            key={skill}
+            ref={(mesh) => {
+              shards.current[k] = mesh;
             }}
-            flatShading
-            color="#dcecf8"
-            roughness={0.25}
-            emissive="#bfe0ff"
-          />
-        </mesh>
-      ))}
+            geometry={icon.geometry}
+            scale={0}
+          >
+            <meshStandardMaterial
+              ref={(material) => {
+                shardMaterials.current[k] = material;
+              }}
+              color={icon.color}
+              emissive={icon.color}
+              roughness={0.4}
+            />
+          </mesh>
+        );
+      })}
     </>
   );
 }
@@ -186,9 +199,10 @@ function SkillCluster({ group, index, active, shared }: SkillClusterProps) {
 /* The orbit ------------------------------------------------------------------------------ */
 
 /**
- * Zone 2. The skills section of the resume as an orbit of crystals around the portrait monolith: one
- * crystal for each group, one shard for each skill. Scrolling turns the next group to the front,
- * where its skills fan out and are named. Pointing at a crystal, or a row in the list, does the same.
+ * Zone 2. The skills section of the resume as an orbit around the portrait: one crystal for each
+ * group, and for each skill a 3D object made from its logo (see skillIcons.ts). Scrolling turns the
+ * next group to the front, where its logos fan out and are named. Pointing at a crystal, or a row in
+ * the list, does the same.
  */
 export function SkillOrbit() {
   const active = useActiveSkill();
@@ -198,7 +212,7 @@ export function SkillOrbit() {
 
   const root = useRef<Group>(null);
   const track = useRef<Mesh>(null);
-  const shared = useRef<Shared>({ angle: 0, wake: 0, labels: 0 });
+  const shared = useRef<Shared>({ angle: 0, wake: 0, labels: 0, live: false });
 
   useFrame((frame, delta) => {
     if (!root.current) return;
@@ -207,6 +221,7 @@ export function SkillOrbit() {
 
     const awake = scroll.progress > AWAKE.from && scroll.progress < AWAKE.to;
     state.wake = damp(state.wake, awake ? 1 : 0, 2.6, dt);
+    state.live = inZone;
     state.labels = damp(state.labels, inZone ? 1 : 0, 6, dt);
     root.current.visible = state.wake > 0.01;
     if (!root.current.visible) {

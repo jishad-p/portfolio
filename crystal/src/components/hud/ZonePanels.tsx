@@ -36,6 +36,9 @@ export function SkillsPanel() {
         <ZoneScramble text="Skills" hover={false} />
       </h2>
       <SkillList />
+      <p className="mt-3 text-[0.6875rem]/4 text-glacier/70 max-sm:hidden">
+        Logos are trademarks of their owners, shown here to name the technology.
+      </p>
     </div>
   );
 }

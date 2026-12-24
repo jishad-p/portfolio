@@ -4,6 +4,7 @@ import { MeshTransmissionMaterial } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { type ComponentRef, createContext, type ReactNode, type RefObject, useContext, useMemo, useRef } from 'react';
 import {
+  type BufferGeometry,
   Color,
   type ColorRepresentation,
   DoubleSide,
@@ -201,7 +202,10 @@ export function useIce() {
 /* Component ------------------------------------------------------------------------------ */
 
 export type IceBlockProps = {
+  /** The block's outer measurements. Without a `geometry`, it is also the slab that gets built. */
   size: IceSize;
+  /** A shape of your own to use in place of the cut-corner slab. Keep the face toward +z flat, or it will bend what is inside. */
+  geometry?: BufferGeometry;
   position: Vector3Tuple;
   /** Turn about the vertical axis, in radians. Use it to face the block toward the flight path. */
   rotationY?: number;
@@ -233,6 +237,7 @@ const corner = new Vector3();
  */
 export function IceBlock({
   size,
+  geometry,
   position,
   rotationY = 0,
   transmission,
@@ -326,7 +331,7 @@ export function IceBlock({
       <group ref={bob}>
         <group ref={tilt}>
           <mesh
-            geometry={getSlab(size)}
+            geometry={geometry ?? getSlab(size)}
             onPointerOver={(event) => {
               if (!inReach.current || !onHoverChange) return;
               event.stopPropagation();
