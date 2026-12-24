@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Keys, animated mockup</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;900&family=Red+Hat+Mono:wght@500;700&family=Red+Hat+Text:wght@400;500;700&display=swap" />
+    <style>
+body{margin:0}
+a{color:inherit}a:hover{color:#A8371A}
+h1,h2,h3,p{margin:0}
+html{scroll-behavior:smooth}
+canvas{display:block;touch-action:pan-y}
+:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+#keys{width:100%;height:600px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent),linear-gradient(180deg,#000 80%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent),linear-gradient(180deg,#000 80%,transparent);mask-composite:intersect}
+#tool-cards article{flex:1 1 220px;max-width:300px;min-width:0}
+.pad{flex:1 1 520px;min-width:0;margin:-40px -48px -30px 0}
+@media (max-width: 720px){
+h1{font-size:clamp(36px,12.5vw,60px)!important;letter-spacing:-0.03em!important}
+h2{font-size:clamp(24px,7.5vw,38px)!important}
+[style*="max-width: 1240px"],[style*="max-width: 1180px"],[style*="max-width: 1160px"]{padding-left:20px!important;padding-right:20px!important}
+[style*="flex: 1 1"],[style*="flex: 999 1"]{min-width:0!important}
+[style*="font-size: 54px"],[style*="font-size: 64px"]{font-size:26px!important}
+.pad{margin:0 -20px}#keys{height:400px}#tool-cards article{flex-basis:140px}
+}
+    </style>
+    <script type="module" src="/src/mockups/keys.js"></script>
+  </head>
+  <body>
+<div id="top" style="background: #DCE4DA; color: #18201A; font-family: 'Red Hat Text', system-ui, sans-serif; font-size: 17px; line-height: 1.5; overflow: hidden">
+<div style="max-width: 1240px; margin: 0 auto; padding: 0 48px 96px; box-sizing: border-box">
+
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 24px; padding: 28px 0">
+<a href="#top" style="font-family: 'Red Hat Display', sans-serif; font-weight: 900; font-size: 19px; text-decoration: none">Jishad Pukkunnummal</a>
+<nav style="display: flex; flex-wrap: wrap; gap: 8px 28px; font-family: 'Red Hat Mono', ui-monospace, monospace; font-size: 15px; font-weight: 500">
+<a href="#built" style="text-decoration: none">work</a>
+<a href="#experience" style="text-decoration: none">experience</a>
+<a href="#contact" style="text-decoration: none">contact</a>
+</nav>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 40px 24px; padding: 40px 0 72px">
+<div style="flex: 1 1 420px; max-width: 540px">
+<h1 style="font-family: 'Red Hat Display', sans-serif; font-size: 76px; line-height: 0.98; font-weight: 900; letter-spacing: -0.03em">Every key here has shipped something.</h1>
+<p style="margin-top: 26px; max-width: 46ch; font-size: 19px">I’m Jishad Pukkunnummal, a full-stack engineer in Sharjah. These are the tools I work with every day. Press one to see what I built with it.</p>
+<p style="margin-top: 16px; font-weight: 700">Available immediately. Open to relocation across the UAE.</p>
+<p style="margin-top: 26px"><a href="mailto:jishadbinyousaf@gmail.com" style="font-family: 'Red Hat Mono', ui-monospace, monospace; font-weight: 700; text-underline-offset: 5px; text-decoration-thickness: 2px">jishadbinyousaf@gmail.com</a></p>
+</div>
+<div class="pad">
+<canvas id="keys" role="img" aria-label="A keypad of twelve tools. The same choices follow as buttons."></canvas>
+<div id="key-buttons" class="sr-only"></div>
+</div>
+</div>
+
+<div id="built" style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 24px; padding-top: 40px; border-top: 2px solid #18201A">
+<h2 style="font-family: 'Red Hat Display', sans-serif; font-size: 44px; line-height: 1.05; font-weight: 900; letter-spacing: -0.025em"><span id="tool-lead">Built with</span> <span id="tool-name" style="background: #EE5B34; padding: 0 10px; border-radius: 8px">Flutter</span></h2>
+<p style="font-family: 'Red Hat Mono', ui-monospace, monospace; font-size: 15px; font-weight: 500" id="tool-count" aria-live="polite">4 of 9 projects</p>
+</div>
+<div id="tool-cards" style="display: flex; flex-wrap: wrap; gap: 36px 28px; margin-top: 32px">
+<article style="flex: 1 1 220px; min-width: 0"><div data-picture-slot style="width: 100%; aspect-ratio: 4 / 5; background: #C5D0C3; border-radius: 18px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 14px; color: #47534A">NSS app screenshot</div><h3 style="margin-top: 16px; font-family: 'Red Hat Display', sans-serif; font-size: 24px; line-height: 1.1; font-weight: 700">NSS management app</h3><p style="margin-top: 6px">Replaced paper for about 300 students a year. Won Kerala State-level recognition.</p><p style="margin-top: 4px; font-size: 14px; color: #47534A">Farook College, 2024 to 2025</p></article>
+<article style="flex: 1 1 220px; min-width: 0"><img src="/src/assets/screens/alhind-phone.jpg" alt="Alhind.com app, flight results" style="display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; object-position: top; border-radius: 18px"><h3 style="margin-top: 16px; font-family: 'Red Hat Display', sans-serif; font-size: 24px; line-height: 1.1; font-weight: 700">Alhind apps</h3><p style="margin-top: 6px">Features for 2 flight-booking apps and 1 sales app.</p><p style="margin-top: 4px; font-size: 14px; color: #47534A">Alhind Group, 2023 to 2024</p></article>
+<article style="flex: 1 1 220px; min-width: 0"><img src="/src/assets/screens/sinca-phone.jpg" alt="Sinca Restaurant app, restaurant floors" style="display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; object-position: top; border-radius: 18px"><h3 style="margin-top: 16px; font-family: 'Red Hat Display', sans-serif; font-size: 24px; line-height: 1.1; font-weight: 700">Sinca Restaurant</h3><p style="margin-top: 6px">Food-ordering app for restaurant staff.</p><p style="margin-top: 4px; font-size: 14px; color: #47534A">Screl Info, 2022 to 2023</p></article>
+<article style="flex: 1 1 220px; min-width: 0"><img src="/src/assets/screens/ateit-phone.jpg" alt="Ate-It on a phone" style="display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; object-position: top; border-radius: 18px"><h3 style="margin-top: 16px; font-family: 'Red Hat Display', sans-serif; font-size: 24px; line-height: 1.1; font-weight: 700">Ate-It</h3><p style="margin-top: 6px">Food redistribution platform. Team lead across mobile, web and back end.</p><p style="margin-top: 4px; font-size: 14px; color: #47534A">Flutter, Next.js, Django REST Framework</p></article>
+</div>
+
+<h2 id="experience" style="margin-top: 96px; font-family: 'Red Hat Display', sans-serif; font-size: 44px; line-height: 1.05; font-weight: 900; letter-spacing: -0.025em">Experience</h2>
+<div style="margin-top: 24px; border-bottom: 2px solid #18201A">
+<div style="display: flex; flex-wrap: wrap; gap: 2px 28px; padding: 18px 0; border-top: 2px solid #18201A"><span style="flex: none; width: 200px; font-family: 'Red Hat Mono', ui-monospace, monospace; font-size: 15px; font-weight: 500">Jan 2026 to now</span><span style="flex: 1 1 420px"><strong>Full-stack developer, Pintree FZC</strong><br>Changan UAE, Bin Hilal Holdings, Cassie Perfumes and DeVoc OS.</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 2px 28px; padding: 18px 0; border-top: 2px solid #18201A"><span style="flex: none; width: 200px; font-family: 'Red Hat Mono', ui-monospace, monospace; font-size: 15px; font-weight: 500">Sep 2024 to Dec 2025</span><span style="flex: 1 1 420px"><strong>Software developer, Farook College</strong><br>The NSS management app and TEDx Farook College technology lead.</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 2px 28px; padding: 18px 0; border-top: 2px solid #18201A"><span style="flex: none; width: 200px; font-family: 'Red Hat Mono', ui-monospace, monospace; font-size: 15px; font-weight: 500">Mar 2023 to Jul 2024</span><span style="flex: 1 1 420px"><strong>Flutter and .NET developer, Alhind Group</strong><br>2 flight-booking apps and 1 sales app.</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 2px 28px; padding: 18px 0; border-top: 2px solid #18201A"><span style="flex: none; width: 200px; font-family: 'Red Hat Mono', ui-monospace, monospace; font-size: 15px; font-weight: 500">Jul 2022 to Jan 2023</span><span style="flex: 1 1 420px"><strong>Flutter developer, Screl Info</strong><br>An ERP system and a restaurant food-ordering app.</span></div>
+</div>
+
+<div id="contact" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 32px 48px; margin-top: 88px">
+<div style="flex: 1 1 420px; min-width: 0">
+<h2 style="font-family: 'Red Hat Display', sans-serif; font-size: 56px; line-height: 1; font-weight: 900; letter-spacing: -0.03em">In Sharjah, ready to start.</h2>
+<p style="margin-top: 14px"><a href="https://linkedin.com/in/jishad-pukkunnummal">LinkedIn</a> and <a href="https://github.com/jishad-p">GitHub</a></p>
+</div>
+<a href="mailto:jishadbinyousaf@gmail.com" style="display: block; padding: 8px 10px 20px; border-radius: 20px; background: #BF411F; box-shadow: 0 13px 0 #8E2C12, 0 28px 30px rgba(24,32,26,0.3); text-decoration: none; color: #18201A">
+<span style="display: flex; align-items: flex-end; justify-content: space-between; gap: 40px; min-width: 300px; height: 92px; box-sizing: border-box; padding: 14px 18px; border-radius: 14px; background: linear-gradient(180deg, #F4683F, #E9552E); font-family: 'Red Hat Mono', ui-monospace, monospace; font-weight: 700; font-size: 20px">Email Jishad<span style="font-weight: 500; font-size: 14px">return</span></span>
+</a>
+</div>
+
+</div>
+</div>
+  </body>
+</html>

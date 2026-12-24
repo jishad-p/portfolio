@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Listing, animated mockup</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" />
+    <style>
+body{margin:0}
+a{color:inherit}a:hover{color:#1840E0}
+h1,h2,h3,p,ul,dl,dd{margin:0}
+ul{padding:0;list-style:none}
+html{scroll-behavior:smooth}
+canvas{display:block;touch-action:pan-y}
+:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+#carousel{margin:8px -40px 0;border-radius:12px}
+#stage{width:100%;height:560px;cursor:grab;-webkit-mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent);mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}
+#stage.is-dragging{cursor:grabbing}
+.bar{display:flex;align-items:center;justify-content:center;gap:28px;margin:-6px 0 36px}
+.bar p{min-width:240px;text-align:center;font-size:15px}
+.bar p span{color:#56606E}
+.bar button{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;border:1.5px solid #B9C1CC;background:#fff;color:#0E1116;cursor:pointer}
+.bar button:hover{border-color:#1840E0;color:#1840E0}
+@media (max-width: 720px){
+h1{font-size:clamp(36px,12.5vw,60px)!important;letter-spacing:-0.03em!important}
+h2{font-size:clamp(24px,7.5vw,38px)!important}
+[style*="max-width: 1240px"],[style*="max-width: 1180px"],[style*="max-width: 1160px"]{padding-left:20px!important;padding-right:20px!important}
+[style*="flex: 1 1"],[style*="flex: 999 1"]{min-width:0!important}
+[style*="font-size: 54px"],[style*="font-size: 64px"]{font-size:26px!important}
+#carousel{margin-left:-20px;margin-right:-20px}#stage{height:420px}.bar{gap:14px}.bar p{min-width:0;flex:1}
+}
+    </style>
+    <script type="module" src="/src/mockups/listing.js"></script>
+  </head>
+  <body>
+<div id="top" style="background: #F5F6F8; color: #0E1116; font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 17px; line-height: 1.5">
+<div style="max-width: 1180px; margin: 0 auto; padding: 0 40px 88px; box-sizing: border-box">
+
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 24px; padding: 28px 0">
+<a href="#top" style="font-weight: 700; text-decoration: none">Jishad Pukkunnummal</a>
+<nav style="display: flex; flex-wrap: wrap; gap: 8px 28px; font-size: 15px; font-weight: 500">
+<a href="#preview" style="text-decoration: none">Work</a>
+<a href="#history" style="text-decoration: none">Experience</a>
+<a href="#contact" style="text-decoration: none">Contact</a>
+</nav>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 36px; align-items: center; padding: 36px 0 44px">
+<img src="/src/assets/jishad.jpg" alt="Portrait of Jishad Pukkunnummal" style="width: 168px; height: 168px; border-radius: 38px; object-fit: cover; box-shadow: 0 18px 40px rgba(14,17,22,0.18)">
+<div style="flex: 1 1 420px; min-width: 0">
+<h1 style="font-size: 54px; line-height: 1.02; font-weight: 800; letter-spacing: -0.03em">Jishad Pukkunnummal</h1>
+<p style="margin-top: 10px; font-size: 22px; color: #56606E">Full-stack software engineer</p>
+<p style="margin-top: 4px; font-weight: 600; color: #1840E0">Sharjah, UAE. Available immediately.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px">
+<a href="mailto:jishadbinyousaf@gmail.com" style="display: inline-block; padding: 13px 34px; border-radius: 999px; background: #1840E0; color: #FFFFFF; font-weight: 700; text-decoration: none">Hire Jishad</a>
+<a href="#preview" style="display: inline-block; padding: 12px 26px; border-radius: 999px; border: 1.5px solid #B9C1CC; font-weight: 600; text-decoration: none">See the work</a>
+</div>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; border-top: 1px solid #DDE2E8; border-bottom: 1px solid #DDE2E8">
+<div style="flex: 1 1 200px; padding: 22px 24px 22px 0">
+<div style="font-size: 13px; font-weight: 600; color: #56606E">Experience</div>
+<div style="font-size: 30px; font-weight: 800; letter-spacing: -0.02em">4+ years</div>
+<div style="font-size: 14px; color: #56606E">Shipping since 2022</div>
+</div>
+<div style="flex: 1 1 200px; padding: 22px 24px; border-left: 1px solid #DDE2E8">
+<div style="font-size: 13px; font-weight: 600; color: #56606E">Published on</div>
+<div style="font-size: 30px; font-weight: 800; letter-spacing: -0.02em">2 stores</div>
+<div style="font-size: 14px; color: #56606E">Google Play and App Store</div>
+</div>
+<div style="flex: 1 1 200px; padding: 22px 24px; border-left: 1px solid #DDE2E8">
+<div style="font-size: 13px; font-weight: 600; color: #56606E">Projects</div>
+<div style="font-size: 30px; font-weight: 800; letter-spacing: -0.02em">9</div>
+<div style="font-size: 14px; color: #56606E">Apps, sites and a platform</div>
+</div>
+<div style="flex: 1 1 200px; padding: 22px 0 22px 24px; border-left: 1px solid #DDE2E8">
+<div style="font-size: 13px; font-weight: 600; color: #56606E">Clients in</div>
+<div style="font-size: 30px; font-weight: 800; letter-spacing: -0.02em">UAE, India</div>
+<div style="font-size: 14px; color: #56606E">Changan, Bin Hilal, Cassie</div>
+</div>
+</div>
+
+<h2 id="preview" style="margin-top: 56px; font-size: 28px; font-weight: 800; letter-spacing: -0.02em">Preview</h2>
+<div id="carousel" tabindex="0" role="group" aria-roledescription="carousel" aria-label="Project previews. Use the arrow keys to move.">
+<canvas id="stage" aria-hidden="true"></canvas>
+<div class="bar">
+<button type="button" id="prev" aria-label="Previous project"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6"/></svg></button>
+<p id="caption" aria-live="polite"><strong>MySkillDB</strong><br><span>Android and iOS apps</span></p>
+<button type="button" id="next" aria-label="Next project"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 4l6 6-6 6"/></svg></button>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 48px 64px; margin-top: 28px; padding-top: 48px; border-top: 1px solid #DDE2E8">
+<div style="flex: 999 1 520px; min-width: 0">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px">
+<h2 style="font-size: 28px; font-weight: 800; letter-spacing: -0.02em">What’s new</h2>
+<span style="font-size: 14px; color: #56606E">Version 2026</span>
+</div>
+<p style="margin-top: 14px; max-width: 60ch">Joined Pintree FZC in January 2026 as a full-stack developer, building for clients in the UAE and India.</p>
+<ul style="display: grid; gap: 8px; margin-top: 16px; max-width: 62ch">
+<li style="padding-left: 20px; background: linear-gradient(#1840E0,#1840E0) 0 0.72em / 10px 2px no-repeat">Changan UAE website: 8 car models, test-drive booking and quote requests.</li>
+<li style="padding-left: 20px; background: linear-gradient(#1840E0,#1840E0) 0 0.72em / 10px 2px no-repeat">DeVoc OS, a business management platform used by hundreds of academy students, mentors, staff and owners.</li>
+<li style="padding-left: 20px; background: linear-gradient(#1840E0,#1840E0) 0 0.72em / 10px 2px no-repeat">Cassie Perfumes store for a Dubai fragrance brand, with cart and customer accounts.</li>
+<li style="padding-left: 20px; background: linear-gradient(#1840E0,#1840E0) 0 0.72em / 10px 2px no-repeat">Bin Hilal Holdings corporate website, covering 10 business sectors.</li>
+</ul>
+<h2 style="margin-top: 48px; font-size: 28px; font-weight: 800; letter-spacing: -0.02em">About</h2>
+<p style="margin-top: 14px; max-width: 60ch">Full-stack developer with more than four years of experience building mobile apps, websites and APIs with Flutter, Next.js, Django REST Framework, .NET and PostgreSQL. I take a product from the first screen to the store release.</p>
+</div>
+<div style="flex: 1 1 320px; min-width: 0">
+<h2 style="font-size: 28px; font-weight: 800; letter-spacing: -0.02em">Information</h2>
+<dl style="margin-top: 14px; font-size: 15px">
+<div style="display: flex; gap: 16px; padding: 12px 0; border-bottom: 1px solid #DDE2E8"><dt style="flex: none; width: 104px; color: #56606E">Location</dt><dd>Sharjah, UAE</dd></div>
+<div style="display: flex; gap: 16px; padding: 12px 0; border-bottom: 1px solid #DDE2E8"><dt style="flex: none; width: 104px; color: #56606E">Availability</dt><dd>Immediately. Open to relocation across the UAE.</dd></div>
+<div style="display: flex; gap: 16px; padding: 12px 0; border-bottom: 1px solid #DDE2E8"><dt style="flex: none; width: 104px; color: #56606E">Works with</dt><dd>Flutter, Next.js, Django REST Framework, .NET, PostgreSQL</dd></div>
+<div style="display: flex; gap: 16px; padding: 12px 0; border-bottom: 1px solid #DDE2E8"><dt style="flex: none; width: 104px; color: #56606E">Ships to</dt><dd>Google Play, App Store, Vercel, VPS</dd></div>
+<div style="display: flex; gap: 16px; padding: 12px 0; border-bottom: 1px solid #DDE2E8"><dt style="flex: none; width: 104px; color: #56606E">Languages</dt><dd>English, Malayalam, Hindi</dd></div>
+<div style="display: flex; gap: 16px; padding: 12px 0; border-bottom: 1px solid #DDE2E8"><dt style="flex: none; width: 104px; color: #56606E">Recognition</dt><dd>Kerala State-level recognition for the NSS app</dd></div>
+<div style="display: flex; gap: 16px; padding: 12px 0"><dt style="flex: none; width: 104px; color: #56606E">Education</dt><dd>B.Voc in Software Development, expected March 2027</dd></div>
+</dl>
+</div>
+</div>
+
+<h2 id="history" style="margin-top: 64px; font-size: 28px; font-weight: 800; letter-spacing: -0.02em">Version history</h2>
+<p style="margin-top: 6px; color: #56606E">Every role so far, newest first.</p>
+<div style="margin-top: 16px">
+<div style="display: flex; flex-wrap: wrap; gap: 4px 32px; padding: 20px 0; border-top: 1px solid #DDE2E8"><div style="flex: none; width: 190px; font-weight: 600; color: #56606E">Jan 2026 to now</div><div style="flex: 1 1 420px"><strong>Full-stack developer, Pintree FZC</strong><br>Web platforms, websites and business software for clients in the UAE and India.</div></div>
+<div style="display: flex; flex-wrap: wrap; gap: 4px 32px; padding: 20px 0; border-top: 1px solid #DDE2E8"><div style="flex: none; width: 190px; font-weight: 600; color: #56606E">Sep 2024 to Dec 2025</div><div style="flex: 1 1 420px"><strong>Software developer, Farook College</strong><br>The NSS management app, replacing paper for about 300 students a year. Technology lead for TEDx Farook College.</div></div>
+<div style="display: flex; flex-wrap: wrap; gap: 4px 32px; padding: 20px 0; border-top: 1px solid #DDE2E8"><div style="flex: none; width: 190px; font-weight: 600; color: #56606E">Mar 2023 to Jul 2024</div><div style="flex: 1 1 420px"><strong>Flutter and .NET developer, Alhind Group</strong><br>Features for 2 flight-booking apps and 1 sales app, with .NET back-end services.</div></div>
+<div style="display: flex; flex-wrap: wrap; gap: 4px 32px; padding: 20px 0; border-top: 1px solid #DDE2E8; border-bottom: 1px solid #DDE2E8"><div style="flex: none; width: 190px; font-weight: 600; color: #56606E">Jul 2022 to Jan 2023</div><div style="flex: 1 1 420px"><strong>Flutter developer, Screl Info</strong><br>An ERP system and the Sinca restaurant food-ordering app.</div></div>
+</div>
+
+<div id="contact" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px 40px; margin-top: 64px; padding: 40px 44px; background: #FFFFFF; border-radius: 28px">
+<div style="flex: 1 1 380px; min-width: 0">
+<h2 style="font-size: 34px; line-height: 1.1; font-weight: 800; letter-spacing: -0.025em">Available now in Sharjah.</h2>
+<p style="margin-top: 10px; color: #56606E">jishadbinyousaf@gmail.com<br><a href="https://linkedin.com/in/jishad-pukkunnummal">LinkedIn</a> and <a href="https://github.com/jishad-p">GitHub</a></p>
+</div>
+<a href="mailto:jishadbinyousaf@gmail.com" style="display: inline-block; padding: 15px 40px; border-radius: 999px; background: #1840E0; color: #FFFFFF; font-size: 18px; font-weight: 700; text-decoration: none">Hire Jishad</a>
+</div>
+
+</div>
+</div>
+  </body>
+</html>

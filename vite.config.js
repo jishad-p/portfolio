@@ -15,6 +15,11 @@ export default defineConfig({
         layers: page('layers/index.html'),
         showroom: page('showroom/index.html'),
         route: page('route/index.html'),
+        // Animated mockups of four more design directions.
+        listing: page('mockups/listing/index.html'),
+        wall: page('mockups/wall/index.html'),
+        keys: page('mockups/keys/index.html'),
+        mockIndex: page('mockups/index/index.html'),
       },
     },
   },

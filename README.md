@@ -12,6 +12,20 @@ pick one to take forward.
 
 The home page (`index.html`) is a chooser that links to all three.
 
+## Animated mockups
+
+Four more directions exist as lighter mockups under `mockups/`: the page is laid out and the 3D part is
+live three.js, but they are not finished sites.
+
+| Mockup | Page | The 3D part |
+| --- | --- | --- |
+| Listing | `mockups/listing/` | A carousel of 3D phones and browser windows. Drag it or use the arrows. |
+| Wall | `mockups/wall/` | A drifting wall of project screens. Hover lifts a screen, a click finds it in the index. |
+| Keys | `mockups/keys/` | A keypad of tools. Press a key to list what was built with it. |
+| Index | `mockups/index/` | One white phone that follows the pointer and shows the project you point at. |
+
+Their scenes are in `src/mockups/`. The keypad's tool-to-project list is at the top of `src/mockups/keys.js`.
+
 ## Run it
 
 ```bash
