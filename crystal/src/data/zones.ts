@@ -1,0 +1,124 @@
+// The spatial content map: which part of the resume lives where along the scroll.
+// The HTML panels and the 3D scene both read from this file, so they cannot drift apart.
+// Kept free of three.js imports so the HUD can use it without pulling in the 3D bundle.
+
+import { education, experience, moreWork, person, projects, recognition, type Project } from './resume';
+
+export type ZoneId = 'hero' | 'corridor' | 'vault' | 'contact';
+
+export type Zone = {
+  id: ZoneId;
+  label: string;
+  /** Scroll progress (0 to 1) where the zone begins and ends. */
+  start: number;
+  end: number;
+  /** Where the section links land: just inside the zone, with its content in view. */
+  home: number;
+};
+
+/** The camera keyframes in lib/cameraPath.ts are spaced so these boundaries fall exactly on a keyframe. */
+export const ZONES: readonly Zone[] = [
+  { id: 'hero', label: 'Intro', start: 0, end: 0.2, home: 0 },
+  { id: 'corridor', label: 'Experience', start: 0.2, end: 0.5, home: 0.215 },
+  { id: 'vault', label: 'Projects', start: 0.5, end: 0.8, home: 0.52 },
+  { id: 'contact', label: 'Contact', start: 0.8, end: 1, home: 1 },
+];
+
+/** Length of the whole journey in viewport heights. Raise it for a slower flight. */
+export const SCROLL_SPAN_VH = 900;
+
+export function zoneAt(progress: number): Zone {
+  return ZONES.find((zone) => progress < zone.end) ?? ZONES[ZONES.length - 1];
+}
+
+/** CSS height that makes a zone's <section> own exactly its share of the scroll. */
+export function zoneHeight(zone: Zone): string {
+  const share = (zone.end - zone.start) * SCROLL_SPAN_VH;
+  // Scrolling stops one viewport before the end of the page, so the last zone gets that viewport back.
+  return `${share + (zone.end === 1 ? 100 : 0)}vh`;
+}
+
+/** Evenly spaced stops between two scroll positions. */
+const stations = (count: number, from: number, to: number) =>
+  Array.from({ length: count }, (_, i) => from + ((to - from) * i) / Math.max(1, count - 1));
+
+/* Zone 2: experience corridor ------------------------------------------------------------ */
+
+export type Shard = {
+  id: string;
+  kind: 'role' | 'lead' | 'milestone' | 'foundation';
+  title: string;
+  meta: string;
+  /** Scroll progress at which the camera draws level with this shard. */
+  at: number;
+};
+
+const role = (id: string): Omit<Shard, 'at'> => {
+  const job = experience.find((entry) => entry.id === id)!;
+  const until = job.to === 'Present' ? 'present' : job.to;
+  return { id, kind: 'role', title: job.company, meta: `${job.role}, ${job.from} to ${until}` };
+};
+
+const tedx = moreWork.find((entry) => entry.id === 'tedx')!;
+const [stateRecognition, millionPrompters] = recognition;
+
+// Newest first, the order the camera meets them.
+const shardOrder: Omit<Shard, 'at'>[] = [
+  role('pintree'),
+  {
+    id: millionPrompters.id,
+    kind: 'milestone',
+    title: 'One Million Prompters',
+    meta: 'Dubai Future Foundation, March 2026',
+  },
+  role('farook'),
+  { id: stateRecognition.id, kind: 'milestone', title: stateRecognition.title, meta: 'For the NSS management app' },
+  { id: tedx.id, kind: 'lead', title: tedx.title, meta: 'Technology lead, team of 4' },
+  role('alhind'),
+  role('screl'),
+  { id: education.id, kind: 'foundation', title: education.title, meta: 'Farook College, expected March 2027' },
+  {
+    id: 'volunteering',
+    kind: 'foundation',
+    title: 'Volunteering',
+    meta: 'Kerala disaster response corps, National Service Scheme',
+  },
+];
+
+export const corridorShards: Shard[] = shardOrder.map((shard, i) => ({
+  ...shard,
+  at: stations(shardOrder.length, 0.225, 0.485)[i],
+}));
+
+/* Zone 3: project vault ------------------------------------------------------------------ */
+
+export type VaultSlot = {
+  project: Project;
+  /** Scroll progress at which this block is the one in front of the camera. */
+  at: number;
+};
+
+// Six blocks. Bin Hilal, the Alhind apps and Sinca are told inside their role's shard instead.
+const vaultOrder = ['nss', 'devoc', 'changan', 'ateit', 'myskilldb', 'cassie'];
+
+export const vaultSlots: VaultSlot[] = vaultOrder.map((id, i) => ({
+  project: projects.find((project) => project.id === id)!,
+  at: stations(vaultOrder.length, 0.52, 0.77)[i],
+}));
+
+/* Zone 4: contact field ------------------------------------------------------------------ */
+
+export type ContactLink = {
+  id: string;
+  label: string;
+  value: string;
+  href: string;
+  /** The shape the particle field takes while this link is hovered. */
+  shape: 'paper-plane' | 'lattice' | 'branches';
+};
+
+export const contactLinks: ContactLink[] = [
+  { id: 'email', label: 'Email', value: person.email, href: `mailto:${person.email}`, shape: 'paper-plane' },
+  { id: 'linkedin', label: 'LinkedIn', value: 'jishad-pukkunnummal', href: person.linkedin, shape: 'lattice' },
+  { id: 'github', label: 'GitHub', value: 'jishad-p', href: person.github, shape: 'branches' },
+];

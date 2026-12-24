@@ -26,6 +26,12 @@ live three.js, but they are not finished sites.
 
 Their scenes are in `src/mockups/`. The keypad's tool-to-project list is at the top of `src/mockups/keys.js`.
 
+## Crystal, the scroll-driven 3D site
+
+`crystal/` is a separate Next.js app: a camera flies through a dark, foggy space past frosted-glass
+blocks while the resume sits over it as HTML. It has its own dependencies and its own
+[README](crystal/README.md). Nothing below applies to it.
+
 ## Run it
 
 ```bash
