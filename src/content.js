@@ -148,7 +148,7 @@ export const projects = [
     id: 'myskilldb',
     name: 'MySkillDB',
     kind: 'Android and iOS apps from a web platform',
-    where: 'Mobile app developer',
+    where: 'Pinetree FZC, 2026',
     summary:
       'Turned the MySkillDB web platform into Android and iOS apps with Capacitor.js, adding push notifications, native printing and PDF saving to the device.',
     facts: ['Push notifications', 'Native print', 'PDF saving', 'Live on both stores'],
@@ -186,7 +186,7 @@ export const projects = [
     id: 'ateit',
     name: 'Ate-It',
     kind: 'Food redistribution platform',
-    where: 'Team lead',
+    where: 'Pinetree FZC, 2026',
     summary:
       'Connects restaurants that have surplus food with people who can use it. I led the mobile, web and back-end work through to delivery.',
     facts: ['Team lead', 'Role-based access', 'Flutter, Next.js, Django REST Framework, PostgreSQL'],
@@ -249,6 +249,8 @@ export const experience = [
       'The Changan UAE website with 8 car models, test-drive booking and quote requests.',
       'The Bin Hilal Holdings corporate website, covering 10 business sectors.',
       'The Cassie Perfumes store for a Dubai fragrance brand, with cart and customer accounts.',
+      'The MySkillDB Android and iOS apps, built from its web platform with Capacitor.js.',
+      'Ate-It, a food redistribution platform, as team lead across mobile, web and back end.',
       'The Ma Hawa website for a UAE drinking-water brand, in progress.',
     ],
     links: [
@@ -256,7 +258,7 @@ export const experience = [
       { label: 'binhilal.ae', href: 'https://binhilal.ae', type: 'site' },
       { label: 'cassieperfumes.com', href: 'https://cassieperfumes.com', type: 'site' },
     ],
-    layers: ['web', 'api', 'data', 'release'],
+    layers: ['mobile', 'web', 'api', 'data', 'release'],
   },
   {
     id: 'farook',

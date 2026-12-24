@@ -74,11 +74,11 @@ const shardOrder: Omit<Shard, 'at'>[] = [
     title: 'One Million Prompters',
     meta: 'Dubai Future Foundation, March 2026',
   },
+  // Built at Pinetree. It has a shard of its own for the team-lead role, as TEDx does under Farook College.
+  { id: ateIt.id, kind: 'lead', title: ateIt.name, meta: `Team lead, ${ateIt.kind.toLowerCase()}` },
   role('farook'),
   { id: stateRecognition.id, kind: 'milestone', title: stateRecognition.title, meta: 'For the NSS management app' },
   { id: tedx.id, kind: 'lead', title: tedx.title, meta: 'Technology lead, team of 4' },
-  // Ate-It is not tied to an employer in the resume, so it stands here as leadership rather than in the vault.
-  { id: ateIt.id, kind: 'lead', title: ateIt.name, meta: `Team lead, ${ateIt.kind.toLowerCase()}` },
   role('alhind'),
   role('screl'),
   { id: education.id, kind: 'foundation', title: education.title, meta: 'Farook College, expected March 2027' },
@@ -104,7 +104,7 @@ export type VaultSlot = {
 };
 
 // Six blocks. The Alhind apps and Sinca are told inside their role's shard instead, and Ate-It is a
-// shard of its own in the corridor.
+// leadership shard in the corridor.
 const vaultOrder = ['nss', 'devoc', 'changan', 'binhilal', 'myskilldb', 'cassie'];
 
 export const vaultSlots: VaultSlot[] = vaultOrder.map((id, i) => ({
