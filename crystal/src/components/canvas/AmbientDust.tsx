@@ -5,6 +5,7 @@ import { useMemo, useRef } from 'react';
 import { AdditiveBlending, Color, type ShaderMaterial, type ShaderMaterialParameters } from 'three';
 import { positionCurve } from '@/lib/cameraPath';
 import { usePrefersReducedMotion } from '@/lib/quality';
+import { seeded } from '@/lib/random';
 
 const vertexShader = /* glsl */ `
   uniform float uTime;
@@ -45,17 +46,6 @@ const fragmentShader = /* glsl */ `
     #include <colorspace_fragment>
   }
 `;
-
-/** Small deterministic random generator, so the dust is laid out the same way on every render. */
-function seeded(seed: number) {
-  let state = seed;
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 /** Drifting micro-particles scattered in a wide tube around the whole camera path. */
 export function AmbientDust({ count }: { count: number }) {

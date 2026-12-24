@@ -22,6 +22,10 @@ export type Project = {
   layers: LayerId[];
   /** Colour of the light sealed inside this project's block (0 to 360). */
   hue: number;
+  /** The shape of the project's glass block: tall for phone apps, wide for websites. */
+  shape: 'tall' | 'wide';
+  /** Real screens to seal in the block, as paths under /public. Without any, the block shows a drawn card. */
+  screens?: { browser?: string; phone?: string };
 };
 
 export type Role = {
@@ -105,6 +109,8 @@ export const projects: Project[] = [
     links: [{ label: 'changan.ae', href: 'https://changan.ae', type: 'site' }],
     layers: ['web', 'release'],
     hue: 262,
+    shape: 'wide',
+    screens: { browser: '/screens/changan.jpg' },
   },
   {
     id: 'devoc',
@@ -117,6 +123,7 @@ export const projects: Project[] = [
     links: [],
     layers: ['web', 'api', 'data'],
     hue: 300,
+    shape: 'wide',
   },
   {
     id: 'cassie',
@@ -128,6 +135,8 @@ export const projects: Project[] = [
     links: [{ label: 'cassieperfumes.com', href: 'https://cassieperfumes.com', type: 'site' }],
     layers: ['web', 'api', 'data'],
     hue: 350,
+    shape: 'wide',
+    screens: { browser: '/screens/cassie.jpg', phone: '/screens/cassie-phone.jpg' },
   },
   {
     id: 'binhilal',
@@ -139,6 +148,8 @@ export const projects: Project[] = [
     links: [{ label: 'binhilal.ae', href: 'https://binhilal.ae', type: 'site' }],
     layers: ['web', 'release'],
     hue: 75,
+    shape: 'wide',
+    screens: { browser: '/screens/binhilal.jpg' },
   },
   {
     id: 'nss',
@@ -151,6 +162,7 @@ export const projects: Project[] = [
     links: [],
     layers: ['mobile', 'api', 'data'],
     hue: 25,
+    shape: 'tall',
   },
   {
     id: 'myskilldb',
@@ -167,6 +179,8 @@ export const projects: Project[] = [
     ],
     layers: ['mobile', 'release'],
     hue: 195,
+    shape: 'tall',
+    screens: { browser: '/screens/myskilldb.jpg', phone: '/screens/myskilldb-phone.jpg' },
   },
   {
     id: 'alhind',
@@ -190,6 +204,7 @@ export const projects: Project[] = [
     ],
     layers: ['mobile', 'api'],
     hue: 230,
+    shape: 'tall',
   },
   {
     id: 'ateit',
@@ -202,6 +217,7 @@ export const projects: Project[] = [
     links: [{ label: 'ateit.vercel.app', href: 'https://ateit.vercel.app', type: 'site' }],
     layers: ['mobile', 'web', 'api', 'data', 'release'],
     hue: 145,
+    shape: 'wide',
   },
   {
     id: 'sinca',
@@ -216,6 +232,7 @@ export const projects: Project[] = [
     ],
     layers: ['mobile'],
     hue: 8,
+    shape: 'tall',
   },
 ];
 

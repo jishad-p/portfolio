@@ -25,7 +25,7 @@ const SPEED_FOV = 4;
  * The subject is framed off-centre to leave room for the HTML panels: to the right of them on wide
  * screens, above them on upright ones. Fractions of the viewport width and height.
  */
-const FRAME_SHIFT = { wide: 0.12, upright: 0.2 };
+const FRAME_SHIFT = { wide: 0.2, upright: 0.2 };
 
 function fovForAspect(aspect: number) {
   if (aspect >= WIDEN_BELOW_ASPECT) return BASE_FOV;

@@ -46,9 +46,21 @@ const stations = (count: number, from: number, to: number) =>
 
 /* Zone 2: experience corridor ------------------------------------------------------------ */
 
+export type ShardKind = 'work' | 'lead' | 'certification' | 'award' | 'education' | 'volunteering';
+
+/** What each kind is called on the page, so a certificate is never mistaken for an employer. */
+export const SHARD_KIND_LABEL: Record<ShardKind, string> = {
+  work: 'Work',
+  lead: 'Team lead',
+  certification: 'Certification',
+  award: 'Award',
+  education: 'Education',
+  volunteering: 'Volunteering',
+};
+
 export type Shard = {
   id: string;
-  kind: 'role' | 'lead' | 'milestone' | 'foundation';
+  kind: ShardKind;
   title: string;
   meta: string;
   /** Scroll progress at which the camera draws level with this shard. */
@@ -58,7 +70,7 @@ export type Shard = {
 const role = (id: string): Omit<Shard, 'at'> => {
   const job = experience.find((entry) => entry.id === id)!;
   const until = job.to === 'Present' ? 'present' : job.to;
-  return { id, kind: 'role', title: job.company, meta: `${job.role}, ${job.from} to ${until}` };
+  return { id, kind: 'work', title: job.company, meta: `${job.role}, ${job.from} to ${until}` };
 };
 
 const tedx = moreWork.find((entry) => entry.id === 'tedx')!;
@@ -70,21 +82,21 @@ const shardOrder: Omit<Shard, 'at'>[] = [
   role('pinetree'),
   {
     id: millionPrompters.id,
-    kind: 'milestone',
+    kind: 'certification',
     title: 'One Million Prompters',
-    meta: 'Dubai Future Foundation, March 2026',
+    meta: 'Prompt engineering, Dubai Future Foundation, March 2026',
   },
   // Built at Pinetree. It has a shard of its own for the team-lead role, as TEDx does under Farook College.
   { id: ateIt.id, kind: 'lead', title: ateIt.name, meta: `Team lead, ${ateIt.kind.toLowerCase()}` },
   role('farook'),
-  { id: stateRecognition.id, kind: 'milestone', title: stateRecognition.title, meta: 'For the NSS management app' },
+  { id: stateRecognition.id, kind: 'award', title: stateRecognition.title, meta: 'For the NSS management app' },
   { id: tedx.id, kind: 'lead', title: tedx.title, meta: 'Technology lead, team of 4' },
   role('alhind'),
   role('screl'),
-  { id: education.id, kind: 'foundation', title: education.title, meta: 'Farook College, expected March 2027' },
+  { id: education.id, kind: 'education', title: education.title, meta: 'Farook College, expected March 2027' },
   {
     id: 'volunteering',
-    kind: 'foundation',
+    kind: 'volunteering',
     title: 'Volunteering',
     meta: 'Kerala disaster response corps, National Service Scheme',
   },

@@ -18,9 +18,11 @@ export function ProjectVault({ transmission }: { transmission: boolean }) {
   const blocks = useMemo(
     () =>
       vaultSlots.map((slot, i) => {
-        // A straight row would read as a shelf. Alternate blocks step out and down a little.
+        // A straight row would read as a shelf, so alternate blocks sit a little lower. Wide blocks
+        // stand slightly further off, which keeps the camera's clearance as it passes.
         const odd = i % 2 === 1;
-        const position = rowPoint(slot.at, odd ? 0.45 : 0, odd ? -0.2 : 0.15);
+        const wide = slot.project.shape === 'wide';
+        const position = rowPoint(slot.at, wide ? 0.15 : 0, odd ? -0.2 : 0.15);
         // Turn each block to face the spot the camera views it from.
         sampleCameraPath(slot.at, eye, lookAt);
         const rotationY = Math.atan2(eye.x - position.x, eye.z - position.z);

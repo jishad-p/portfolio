@@ -52,8 +52,10 @@ body {
 
 /* Zone panels ------------------------------------------------------------------------------ */
 
-/* A panel that is off stage is invisible but still in the DOM, so it must not swallow clicks. */
-.zone-panel:not([data-active='true']) * {
+/* A panel that is off stage is invisible but still in the DOM, so it must not swallow clicks.
+   The same goes for a beat inside a panel whose stretch of scroll has passed. */
+.zone-panel:not([data-active='true']) *,
+.scroll-window[data-shown='false'] * {
   pointer-events: none;
 }
 

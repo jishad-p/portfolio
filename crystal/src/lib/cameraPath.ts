@@ -22,9 +22,9 @@ const spline = (points: Vector3[]) => new CatmullRomCurve3(points, false, 'centr
 const at = (x: number, y: number, z: number) => new Vector3(x, y, z);
 
 export const positionCurve = spline([
-  // Zone 1, intro: open wide on the monolith, then arc to its right while closing in.
-  at(0, 0.6, 11),
-  at(2.4, 0.9, 6.2),
+  // Zone 1, intro: open on the monolith, then arc to its right while closing in.
+  at(0, 0.5, 7.8),
+  at(2.2, 0.8, 5.4),
   // Zone 2, experience: slip past the monolith and weave down the corridor of shards.
   at(3.2, 0.4, 0.4),
   at(1.2, 0.1, -10),

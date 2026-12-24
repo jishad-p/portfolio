@@ -15,6 +15,8 @@ import { QUALITY, useQualityTier } from '@/lib/quality';
 import { useScene } from '@/lib/store';
 import { AmbientDust } from './AmbientDust';
 import { CameraRig } from './CameraRig';
+import { ContactField } from './ContactField';
+import { HeroMonolith } from './HeroMonolith';
 import { ProjectVault } from './ProjectVault';
 
 const VOID = '#05070A';
@@ -151,7 +153,7 @@ export default function SceneCanvas() {
           // No tone mapping: colours are shown as written (see PostProcessing).
           flat
           dpr={quality.dpr}
-          camera={{ fov: 40, near: 0.1, far: 90, position: [0, 0.6, 11] }}
+          camera={{ fov: 40, near: 0.1, far: 90, position: [0, 0.5, 7.8] }}
           gl={{ antialias: true, alpha: false, stencil: false, powerPreference: 'high-performance' }}
         >
           <color attach="background" args={[VOID]} />
@@ -163,9 +165,11 @@ export default function SceneCanvas() {
 
           <Suspense fallback={null}>
             {quality.transmission && <StudioReflections />}
-            {/* Zone 1 (hero monolith), zone 2 (experience corridor) and zone 4 (contact field) mount here. */}
+            <HeroMonolith transmission={quality.transmission} />
+            {/* Zone 2, the experience corridor, mounts here. */}
             <ProjectVault transmission={quality.transmission} />
           </Suspense>
+          <ContactField count={quality.fieldCount} />
 
           {quality.postProcessing && <PostProcessing />}
         </Canvas>
