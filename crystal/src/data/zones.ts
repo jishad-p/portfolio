@@ -4,6 +4,8 @@
 
 import { education, experience, moreWork, person, projects, recognition, type Project } from './resume';
 
+const project = (id: string) => projects.find((entry) => entry.id === id)!;
+
 export type ZoneId = 'hero' | 'corridor' | 'vault' | 'contact';
 
 export type Zone = {
@@ -60,11 +62,12 @@ const role = (id: string): Omit<Shard, 'at'> => {
 };
 
 const tedx = moreWork.find((entry) => entry.id === 'tedx')!;
+const ateIt = project('ateit');
 const [stateRecognition, millionPrompters] = recognition;
 
 // Newest first, the order the camera meets them.
 const shardOrder: Omit<Shard, 'at'>[] = [
-  role('pintree'),
+  role('pinetree'),
   {
     id: millionPrompters.id,
     kind: 'milestone',
@@ -74,6 +77,8 @@ const shardOrder: Omit<Shard, 'at'>[] = [
   role('farook'),
   { id: stateRecognition.id, kind: 'milestone', title: stateRecognition.title, meta: 'For the NSS management app' },
   { id: tedx.id, kind: 'lead', title: tedx.title, meta: 'Technology lead, team of 4' },
+  // Ate-It is not tied to an employer in the resume, so it stands here as leadership rather than in the vault.
+  { id: ateIt.id, kind: 'lead', title: ateIt.name, meta: `Team lead, ${ateIt.kind.toLowerCase()}` },
   role('alhind'),
   role('screl'),
   { id: education.id, kind: 'foundation', title: education.title, meta: 'Farook College, expected March 2027' },
@@ -98,11 +103,12 @@ export type VaultSlot = {
   at: number;
 };
 
-// Six blocks. Bin Hilal, the Alhind apps and Sinca are told inside their role's shard instead.
-const vaultOrder = ['nss', 'devoc', 'changan', 'ateit', 'myskilldb', 'cassie'];
+// Six blocks. The Alhind apps and Sinca are told inside their role's shard instead, and Ate-It is a
+// shard of its own in the corridor.
+const vaultOrder = ['nss', 'devoc', 'changan', 'binhilal', 'myskilldb', 'cassie'];
 
 export const vaultSlots: VaultSlot[] = vaultOrder.map((id, i) => ({
-  project: projects.find((project) => project.id === id)!,
+  project: project(id),
   at: stations(vaultOrder.length, 0.52, 0.77)[i],
 }));
 

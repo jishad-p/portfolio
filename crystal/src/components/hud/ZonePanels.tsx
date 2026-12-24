@@ -46,10 +46,10 @@ export function CorridorPanel() {
       </h2>
       <ol className={list}>
         {corridorShards.map((shard) => (
-          <li key={shard.id} className="border-b border-hairline py-1.5 sm:py-2">
+          <li key={shard.id} className="border-b border-hairline py-1 sm:py-2">
             <p className="text-sm/5 sm:text-[0.9375rem]/5">{shard.title}</p>
             {/* On very short screens the list keeps its titles and drops the second line to fit. */}
-            <p className="mt-0.5 text-xs/4 text-glacier [@media(max-height:600px)]:hidden">{shard.meta}</p>
+            <p className="mt-0.5 text-xs/4 text-glacier [@media(max-height:640px)]:hidden">{shard.meta}</p>
           </li>
         ))}
       </ol>

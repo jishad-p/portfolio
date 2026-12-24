@@ -80,7 +80,7 @@ export const projects = [
     id: 'changan',
     name: 'Changan UAE',
     kind: 'Website for a car brand',
-    where: 'Pintree FZC, 2026',
+    where: 'Pinetree FZC, 2026',
     summary:
       'The UAE website for Changan. Visitors browse 8 car models, book a test drive and request a quote.',
     facts: ['8 car models', 'Test-drive booking', 'Quote requests'],
@@ -94,7 +94,7 @@ export const projects = [
     id: 'devoc',
     name: 'DeVoc OS',
     kind: 'Business management platform',
-    where: 'Pintree FZC, 2026',
+    where: 'Pinetree FZC, 2026',
     summary:
       'A business management platform for an academy, used by hundreds of students, mentors, staff and owners.',
     facts: ['Hundreds of users', '4 kinds of user'],
@@ -107,7 +107,7 @@ export const projects = [
     id: 'cassie',
     name: 'Cassie Perfumes',
     kind: 'Online store for a Dubai fragrance brand',
-    where: 'Pintree FZC, 2026',
+    where: 'Pinetree FZC, 2026',
     summary:
       'An e-commerce store with a cart and customer accounts, built for a fragrance brand in Dubai.',
     facts: ['Shopping cart', 'Customer accounts'],
@@ -122,7 +122,7 @@ export const projects = [
     id: 'binhilal',
     name: 'Bin Hilal Holdings',
     kind: 'Corporate website',
-    where: 'Pintree FZC, 2026',
+    where: 'Pinetree FZC, 2026',
     summary: 'The corporate site for a holding group, covering its 10 business sectors.',
     facts: ['10 business sectors'],
     links: [{ label: 'binhilal.ae', href: 'https://binhilal.ae', type: 'site' }],
@@ -236,9 +236,9 @@ export const moreWork = [
 // Newest first. `place` is 'sharjah' or 'kozhikode' and drives the Route template's map.
 export const experience = [
   {
-    id: 'pintree',
+    id: 'pinetree',
     role: 'Full-stack developer',
-    company: 'Pintree FZC',
+    company: 'Pinetree FZC',
     place: 'sharjah',
     location: 'Remote, SAIF Zone, Sharjah',
     from: 'Jan 2026',

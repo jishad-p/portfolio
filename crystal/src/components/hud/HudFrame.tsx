@@ -49,7 +49,7 @@ function ZoneRail() {
 
   return (
     <nav aria-label="Sections" className="pointer-events-auto">
-      <ol className="hud flex gap-4 sm:gap-6">
+      <ol className="hud flex gap-3 min-[360px]:gap-4 sm:gap-6">
         {ZONES.map((zone) => (
           <li key={zone.id}>
             <a
@@ -92,7 +92,7 @@ function Telemetry() {
   }, []);
 
   return (
-    <p aria-hidden="true" className="hud flex gap-6 whitespace-pre text-glacier tabular-nums">
+    <p aria-hidden="true" className="hud flex gap-6 whitespace-pre text-glacier tabular-nums max-[359px]:hidden">
       <span ref={position} className="hidden lg:inline" />
       <span>
         <span className="max-sm:hidden">Scroll </span>

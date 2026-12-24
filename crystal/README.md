@@ -28,12 +28,13 @@ spline through four zones. The split lives in `src/data/zones.ts`.
 | Zone | Scroll | In the scene | Resume content |
 | --- | --- | --- | --- |
 | 1. Intro | 0 to 20% | Hero monolith (step 2) | Name, title, summary, availability, the five layers of the stack and their tools |
-| 2. Experience | 20 to 50% | Nine shards in a corridor (step 2) | Pintree FZC, One Million Prompters, Farook College, Kerala State-level recognition, TEDx Farook College, Alhind Group, Screl Info, B.Voc, volunteering |
-| 3. Projects | 50 to 80% | Six frosted blocks in a row | NSS management app, DeVoc OS, Changan UAE, Ate-It, MySkillDB, Cassie Perfumes |
+| 2. Experience | 20 to 50% | Ten shards in a corridor (step 2) | Pinetree FZC, One Million Prompters, Farook College, Kerala State-level recognition, TEDx Farook College, Ate-It, Alhind Group, Screl Info, B.Voc, volunteering |
+| 3. Projects | 50 to 80% | Six frosted blocks in a row | NSS management app, DeVoc OS, Changan UAE, Bin Hilal Holdings, MySkillDB, Cassie Perfumes |
 | 4. Contact | 80 to 100% | Particle field (step 2) | Email, LinkedIn, GitHub, location, languages |
 
-Bin Hilal Holdings, the Alhind apps, Sinca Restaurant, Ma Hawa and the Skilla site are not blocks of
-their own. They belong in the detail drawer of the role they were built in.
+The Alhind apps, Sinca Restaurant, Ma Hawa and the Skilla site are not blocks of their own. They belong
+in the detail drawer of the role they were built in. Ate-It is not tied to an employer, so it is a
+leadership shard in zone 2.
 
 ## Change the content
 
