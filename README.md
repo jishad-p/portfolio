@@ -8,12 +8,24 @@ Portfolio sites for Jishad Pukkunnummal, built with [three.js](https://threejs.o
 
 ## Trace
 
-A full-screen 3D stage sits behind the page and moves exactly as far as the page scrolls. The colours and
-type are warm charcoal, off-white and amber, in Clash Grotesk and DM Mono.
+A full-screen 3D stage sits behind the page and moves exactly as far as the page scrolls. The stage is a
+desert road at dusk, with dunes, date palms and a far ridge of mountains (`src/trace/world.js`). The type
+is Clash Grotesk and DM Mono, off-white on the dark landscape, with amber as the one accent.
 
-The stage has five 3D designs, and the page uses all of them. Each design is an act that shows the work
-it suits, laid out along one floor, and the camera travels from act to act as the page scrolls. An amber
-line on the floor carries the request from one act to the next.
+**The request is a vehicle on the road.** It changes as the journey goes on, with a short spin each time:
+
+| Stretch | Vehicle |
+| --- | --- |
+| The opening to Changan | A car |
+| Changan to Bin Hilal | A truck carrying tools |
+| Bin Hilal to the walkthrough and the NSS app | A scooter with a rider |
+| DeVoc OS and Ate-It | A roller-coaster train on the track |
+| Alhind, Sinca, MySkillDB, Cassie and the close | The scooter again |
+
+The amber line down the middle of the road is lit as far as the request has travelled.
+
+The stage has five 3D designs beside the road, and the page uses all of them. Each design is an act that
+shows the work it suits, and the camera travels from act to act as the page scrolls.
 
 | Order | Design | What it shows | Why this design |
 | --- | --- | --- | --- |
@@ -24,8 +36,8 @@ line on the floor carries the request from one act to the next.
 | 5 | Ticket printer | Alhind, Sinca and MySkillDB | All three involve printing, and each ticket carries the store QR code |
 | 6 | Devices | Cassie Perfumes, then the close | A store that works on laptop and phone |
 
-The running order is the `MIX` list in `src/trace/main.js`: change a `kind` or move a project id to
-rearrange it. Projects marked `featured: true` in `src/content.js` come first and get the larger gallery
+The running order is the `MIX` list in `src/trace/main.js`: change a `kind`, move a project id or change
+a `ride` to rearrange it. Projects marked `featured: true` in `src/content.js` come first and get the larger gallery
 room. The row at the bottom of the stage switches between this mix and each design on its own, in place
 (or open `trace/?concept=mix`, or `1` to `5`).
 
@@ -39,7 +51,7 @@ Whatever the design, the script is the same:
 - **30-second version.** One sheet with the facts, stack, UAE work, store apps and contact buttons. It has
   its own address, `trace/#brief`, so it can be sent on its own.
 - **Scan to open.** For the store apps, a button turns the 3D phone to face the reader and shows a QR code.
-- **Sharjah daylight.** The stage's key light follows the time of day in the UAE.
+- **Sharjah time.** By day in the UAE the stage is in the hour after sunset; after dark it is night.
 - **Without 3D.** On a machine with no graphics card the page falls back to a plain version with the screens
   shown as pictures. With reduced-motion settings the 3D stays but does not animate.
 
@@ -135,7 +147,7 @@ src/content.js        the resume, as data
 src/shared/           helpers used by every template (DOM, WebGL setup, base CSS)
 src/layers/           Layers: page, styles and the 3D stack
 src/showroom/         Showroom: page, styles, the 3D stage and the device title cards
-src/trace/            Trace: page, styles, and the 3D stage with its five centrepieces
+src/trace/            Trace: page, styles, the 3D stage with its five centrepieces, and the landscape and vehicles
 src/route/            Route: page, styles, the globe and its land-dot data
 scripts/              rebuilds the globe's land dots (npm run make:dots)
 ```

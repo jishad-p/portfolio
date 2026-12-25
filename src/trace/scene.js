@@ -1,11 +1,12 @@
-// The stage for Trace. One world (floor, lights, camera) with a row of acts on it. Each act is one of
-// five centrepieces showing some of the projects, and the camera travels from act to act as the page
-// scrolls. Everything is a function of how far the page has scrolled.
+// The stage for Trace. One world (a desert road at dusk) with a row of acts beside the road. Each act is
+// one of five centrepieces showing some of the projects. The request is a vehicle on the road, and the
+// camera travels with it from act to act. Everything is a function of how far the page has scrolled.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import qrcode from 'qrcode-generator';
 import { createStage, damp, clamp, lerp, oklch, roundedRect, prefersReducedMotion } from '../shared/stage.js';
 import { PHONE, BROWSER, makeDevice, loadImage, cover } from '../mockups/devices.js';
+import { ROAD_Z, buildEnvironment, makeVehicle, buildCoasterCar } from './world.js';
 
 const PAPER = '#edece7';
 const AMBER = '#ffba19';
@@ -373,11 +374,12 @@ function buildDevices(ctx) {
   const row = (i) => V(-3.55 + i * 1.52, 0.47, 2.44);
 
   return {
-    names: { offset: -7.8, width: 3.3, z: 1.3 },
-    railZ: 3.0,
-    path: { parent: g, points: [V(-3.2, 1.45, 1.25), row(0), row(2), row(3), row(4), V(3.3, 0.03, 3.0)], at: { api: 2, data: 3 } },
+    names: { offset: -7.6, width: 3.9, z: -3.1, clear: 0.45 },
+    railZ: ROAD_Z,
+    railDot: -6.3,
+    path: { parent: g, points: [V(-3.2, 1.45, 1.25), row(0), row(2), row(3), row(4)], at: { api: 2, data: 3 } },
     poses: {
-      hero: { dir: [-0.26, 0.16, 0.95], dist: 24.5, aim: [-0.3, 3.0, 0] },
+      hero: { dir: [-0.26, 0.16, 0.95], dist: 25, aim: [-0.6, 2.5, 0] },
       demo: { dir: [-0.08, 0.17, 0.98], dist: 19.5, aim: [-1.5, 1.7, 0] },
       close: { dir: [0.06, 0.15, 0.99], dist: 17.5, aim: [-1.9, 1.35, 0.6] },
       ride: { dir: [-0.26, 0.14, 0.96], dist: 20.5, aim: [-1.3, 1.55, 0] },
@@ -415,7 +417,7 @@ function buildDevices(ctx) {
 // ---------- 4. Exploded phone: one device, with glass sheets for the layers behind it ----------
 function buildPhone(ctx) {
   const fan = new THREE.Group();
-  fan.position.set(1.2, 0, 0.9);
+  fan.position.set(1.2, 0, 0.0);
   fan.rotation.y = -0.95;
   ctx.rig.add(fan);
   const S = 1.2;
@@ -477,12 +479,12 @@ function buildPhone(ctx) {
   const st = { open: 0.05, front: 'tall' };
   const hy = sizes.tall[1] * 0.56;
   ctx.world.updateMatrixWorld(true);
-  const floorPoint = fan.worldToLocal(ctx.scene.localToWorld(V(3.2, 0.03, 3.3)));
+  const floorPoint = fan.worldToLocal(ctx.scene.localToWorld(V(-3.0, 0.4, ROAD_Z)));
 
   return {
-    names: { offset: -7.5, width: 3.6, z: 1.4 },
-    railZ: 3.3,
-    railDot: 3.2,
+    names: { offset: -7.9, width: 3.4, z: 0.6, clear: 0.6 },
+    railZ: ROAD_Z,
+    railDot: -3.0,
     path: { parent: fan, points: [V(0.1, hy, GAP * 2 + 0.1), V(0.1, hy, 0), V(0.1, hy, -GAP), V(0.1, hy, -GAP * 2), floorPoint], at: { api: 1, data: 2 } },
     poses: {
       hero: { dir: [-0.2, 0.15, 0.97], dist: 25, aim: [-0.2, 3.3, 0] },
@@ -537,7 +539,9 @@ function buildBall(ctx) {
   const height = (x) => {
     const u = ((((x + STRIDE / 2) % STRIDE) + STRIDE) % STRIDE) - STRIDE / 2;
     const bump = (c, w, a) => a * Math.exp(-(((u - c) / w) ** 2));
-    return 0.42 + bump(-7.6, 0.9, 0.63) + bump(-1.5, 0.9, 0.58) + bump(4.5, 0.9, 0.83) + bump(8.9, 0.9, 0.5);
+    // The big hill sits where one project's stretch of track meets the next, so it is climbed on the way between them.
+    const far = Math.min(Math.abs(u - STRIDE / 2), Math.abs(u + STRIDE / 2));
+    return 0.42 + bump(-7.6, 0.9, 0.5) + bump(-1.5, 0.9, 0.58) + bump(4.5, 0.9, 0.7) + 2.1 * Math.exp(-((far / 2.1) ** 2));
   };
   const from = ctx.lo;
   const to = ctx.hi;
@@ -613,19 +617,11 @@ function buildBall(ctx) {
   const mBrowser = mount(browser, 1.0, -2.6, 2.9, 1);
   const mPhone = mount(phone, 5.3, -1.6, 2.7, 0.84);
 
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.27, 40, 28), new THREE.MeshStandardMaterial({ color: '#ffb300', emissive: AMBER, emissiveIntensity: 0.85, roughness: 0.25, metalness: 0.1 }));
-  ball.castShadow = true;
-  const lamp = new THREE.PointLight(AMBER, 11, 5.5, 1.5);
-  const halo = new THREE.Sprite(
-    new THREE.SpriteMaterial({
-      map: gradientTexture([[0, 'rgba(255,236,170,0.95)'], [0.25, 'rgba(255,186,25,0.5)'], [1, 'rgba(255,186,25,0)']]),
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      depthTest: false,
-      toneMapped: false,
-    }),
-  );
-  ctx.scene.add(ball, lamp, halo);
+  // The request rides the track as a two-car roller-coaster train.
+  const train = [buildCoasterCar(true), buildCoasterCar(false)];
+  const lamp = new THREE.PointLight(AMBER, 9, 5.5, 1.5);
+  ctx.scene.add(...train, lamp);
+  let carX = 0;
   // At a project's stop the ball rests on the hill between the second and third gates.
   const REST = -1.5;
   // Where the ball is for a given scroll position: gate by gate through the walkthrough, then steadily on.
@@ -658,7 +654,8 @@ function buildBall(ctx) {
       outro: { dir: [-0.56, 0.24, 0.8], dist: 26, aim: [-2.6, 2.7, 0] },
     },
     showQR: () => false,
-    anchor: (T) => V(ballX(T), 0.03, zT),
+    anchor: (T) => V(ballX(T), 0.03, ROAD_Z),
+    carX: () => carX,
     // The answer coming back to the phone, during the fourth step of the walkthrough.
     signal(s) {
       if (s.T <= 4.02 || s.T >= 4.98 || s.ride.station !== 0) return null;
@@ -666,13 +663,27 @@ function buildBall(ctx) {
       return tmp.set(lerp(gates[3], 5.3, k), lerp(2.2, 4.0, k), lerp(zT, -1.4, k));
     },
     update(s) {
-      const x = ballX(s.T);
-      const y = height(x) + 0.3;
-      ball.position.set(x, y, zT);
-      ball.rotation.z = -x / 0.27;
-      lamp.position.set(x, y + 0.2, zT + 0.4);
-      halo.position.set(x, y, zT);
-      halo.scale.setScalar(1.5 * (1 + Math.sin(performance.now() / 300) * (s.still ? 0 : 0.05)));
+      // On the way in from the road the train waits at the start of the track, and on the way out it runs to the end.
+      let x = ballX(s.T);
+      let size = 1;
+      if (s.arrive != null) {
+        x = lerp(from + 1.6, x, ease(span(0.5, 1, s.arrive)));
+        size = span(0.46, 0.58, s.arrive);
+      }
+      if (s.leave != null) {
+        x = lerp(x, to - 1.6, ease(span(0, 0.5, s.leave)));
+        size = 1 - span(0.42, 0.54, s.leave);
+      }
+      carX = x;
+      train.forEach((car, i) => {
+        const cx = x - i * 1.16;
+        car.position.set(cx, height(cx) + 0.03, zT);
+        car.rotation.z = Math.atan((height(cx + 0.25) - height(cx - 0.25)) / 0.5);
+        car.scale.setScalar(Math.max(size, 0.001));
+        car.visible = size > 0.002;
+      });
+      lamp.position.set(x + 0.6, height(x) + 0.7, zT + 0.5);
+      lamp.intensity = 9 * size;
       trailGeo.setDrawRange(0, Math.floor((trailCount * span(from, to, x)) / 6) * 6);
       // The set belongs to the nearest project; it is under the floor exactly when that changes.
       const station = s.ride.station * STRIDE;
@@ -906,15 +917,15 @@ function buildPrinter(ctx) {
   return {
     names: null,
     namesInScene: true,
-    railZ: 1.7,
-    railDot: 0,
+    railZ: ROAD_Z,
+    railDot: 1.2,
     poses: {
-      hero: { dir: [-0.16, 0.12, 0.98], dist: 28, aim: [-4.6, 4.7, 0] },
-      demo: { dir: [-0.12, 0.11, 0.99], dist: 25, aim: [-4.4, 3.75, 0] },
-      close: { dir: [-0.06, 0.1, 0.99], dist: 22.5, aim: [-3.6, 3.5, 0] },
-      ride: { dir: [-0.16, 0.11, 0.98], dist: 25.5, aim: [-5.1, 3.75, 0] },
-      rideB: { dir: [-0.08, 0.12, 0.99], dist: 25.5, aim: [-4.9, 3.75, 0] },
-      outro: { dir: [-0.05, 0.16, 0.985], dist: 26, aim: [-6.4, 3.75, 0] },
+      hero: { dir: [-0.16, 0.12, 0.98], dist: 28, aim: [-4.6, 4.4, 0] },
+      demo: { dir: [-0.12, 0.11, 0.99], dist: 25.5, aim: [-3.7, 3.0, 0] },
+      close: { dir: [-0.06, 0.1, 0.99], dist: 23, aim: [-3.0, 2.9, 0] },
+      ride: { dir: [-0.16, 0.11, 0.98], dist: 26, aim: [-3.7, 3.0, 0] },
+      rideB: { dir: [-0.08, 0.12, 0.99], dist: 26, aim: [-4.0, 3.0, 0] },
+      outro: { dir: [-0.05, 0.16, 0.985], dist: 26.5, aim: [-5.4, 3.0, 0] },
     },
     showQR: () => false,
     // The slot sits before the receipt in the opening, prints it through the walkthrough, then a ticket per stop.
@@ -960,6 +971,7 @@ function buildGallery(ctx) {
     mirror.scale.y = -1;
     mirror.position.set(x, -y, -0.6);
     mirror.renderOrder = 1;
+    mirror.visible = false; // sand does not reflect
     ctx.scene.add(mirror);
     return mirror;
   };
@@ -1035,13 +1047,13 @@ function buildGallery(ctx) {
   }
   const lamp = new THREE.PointLight('#f1ead8', 8, 9, 1.6);
   ctx.scene.add(lamp);
-  const railZ = 1.7;
+  const railZ = ROAD_Z;
   const floorAt = (x) => V(x, 0.03, railZ);
 
   return {
-    names: grand ? { offset: -7.4, width: 5.2, z: 0.6 } : { offset: -5.7, width: 4.4, z: 0.6 },
+    names: grand ? { offset: -7.4, width: 5.2, z: 0.6, clear: 0.6 } : { offset: -5.7, width: 4.4, z: 0.6, clear: 0.6 },
     railZ,
-    railDot: 1.3,
+    railDot: grand ? 4.7 : 4.9,
     railStart: spots.mobile,
     path: room ? { parent: ctx.scene, points: [floorAt(spots.mobile), floorAt(spots.api), floorAt(spots.data), floorAt(spots.release)], at: { api: 1, data: 2 }, flat: true } : null,
     poses: {
@@ -1084,7 +1096,7 @@ function buildGallery(ctx) {
           }
         });
       }
-      lamp.position.set(s.dotX ?? x + 1.3, 1.7, 1.5);
+      lamp.position.set(x + 1.3, 1.7, 1.5);
       lamp.color.copy(s.tint);
       if (!room) return;
       // The request's own room.
@@ -1266,29 +1278,11 @@ function makeAct(W, spec, x0) {
   // ---------- Rail and project names ----------
   const hasRail = R.railZ != null;
   const railDot = R.railDot ?? (R.path ? R.path.points[R.path.points.length - 1].x : 0);
-  const entryX = xAt(firstT) + railDot;
-  const exitX = xAt(lastT) + railDot;
-  const railStart = ctx.hasRoom ? (R.railStart ?? railDot) : entryX;
-  let railLit = null;
-  if (hasRail) {
-    // The rail runs on past the first and last acts, and stops where a bridge to the next act takes over.
-    const from = spec.first ? ext.lo - 30 : Math.min(railStart, entryX);
-    const to = spec.last ? ext.hi + 30 : exitX;
-    const dim = new THREE.Mesh(new THREE.BoxGeometry(to - from, 0.012, 0.03), glow(AMBER, { transparent: true, opacity: 0.2 }));
-    dim.position.set((from + to) / 2, 0.012, R.railZ);
-    railLit = new THREE.Mesh(new THREE.BoxGeometry(1, 0.016, 0.045), glow());
-    railLit.visible = false;
-    group.add(dim, railLit);
-    const n = Math.max(1, Math.floor((to - from) / 1.5));
-    const ticks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.02, 0.008, 0.2), new THREE.MeshBasicMaterial({ color: '#55544f', toneMapped: false }), n);
-    const m4 = new THREE.Matrix4();
-    for (let i = 0; i < n; i++) ticks.setMatrixAt(i, m4.makeTranslation(from + i * 1.5, 0.008, R.railZ + 0.32));
-    group.add(ticks);
-  }
   const names = R.names
     ? projects.map((p, i) => {
         const name = makeName(p.mark ?? p.name, R.names.width);
         name.id = p.id;
+        name.below.visible = false; // sand does not reflect
         name.station = STRIDE * (i + 1);
         name.group.position.set(name.station + R.names.offset, 0, R.names.z);
         group.add(name.group);
@@ -1393,6 +1387,8 @@ function makeAct(W, spec, x0) {
       view,
       qr: live.qr,
       lastX: live.lastX,
+      arrive: opts.arrive,
+      leave: opts.leave,
       spin: ride.p > 0 && ride.p < 1 ? Math.PI * 2 * ease(ride.p) : 0,
       showPhone: !!live.qr || what.kind !== 'project' || project.device !== 'browser',
       showBrowser: what.kind === 'hero' || (what.kind === 'project' && project.device !== 'phone'),
@@ -1402,6 +1398,7 @@ function makeAct(W, spec, x0) {
 
     // The signal: scrubbed along its path during the walkthrough, then running the floor rail.
     let shown = false;
+    let onRoad = false;
     const custom = R.signal?.(s);
     if (custom) {
       signal.position.copy(custom);
@@ -1412,10 +1409,12 @@ function makeAct(W, spec, x0) {
       signal.position.copy(tmp);
       shown = true;
     } else if (hasRail && T > (path ? 6 : 0.6) && !closing) {
+      // On the road the vehicle carries the request, so the light itself is not drawn.
       signal.position.set(ride.x + railDot, 0.05, R.railZ);
       shown = true;
+      onRoad = true;
     }
-    signal.visible = shown && opts.signal !== false;
+    signal.visible = shown && !onRoad && opts.signal !== false;
     s.dotX = shown ? signal.position.x : null;
     if (trail) {
       trail.visible = T > 1.55 && !project && T < firstStop - 0.7;
@@ -1428,13 +1427,6 @@ function makeAct(W, spec, x0) {
       halo.scale.setScalar((busy ? 0.82 : 0.6) * beat * fade);
       dot.scale.setScalar(Math.max(fade, 0.001));
       signalLight.intensity = (busy ? 3 : 1.5) * fade;
-    }
-    if (railLit) {
-      const end = shown && Math.abs(signal.position.y - 0.05) < 0.2 ? signal.position.x : ride.x + railDot;
-      const len = Math.max(0.001, end - railStart);
-      railLit.scale.x = len;
-      railLit.position.set(railStart + len / 2, 0.014, R.railZ);
-      railLit.visible = T > (path ? 1.9 : 0.6) && (!!R.path?.flat || T > 5.6 || !path);
     }
     R.update(s);
     live.lastX = ride.x;
@@ -1479,16 +1471,18 @@ function makeAct(W, spec, x0) {
       return a;
     },
     nameMode: R.names ? 'floor' : R.namesInScene ? 'own' : 'none',
+    // How far down the screen the text beside a floor name may run before it would meet the name.
+    nameClear: R.names?.clear ?? 0.6,
   };
 }
 
 // =====================================================================================
-// The world: one floor, one camera and one set of lights, with the acts laid out along it.
+// The world: one landscape, one road, one camera and one sun, with the acts laid out along the road.
 // =====================================================================================
 const GAP = 14;
 
 export function createScene(canvas, { acts: specs, beats, layerNames, projects: all, demo, hero }) {
-  const camera = new THREE.PerspectiveCamera(22, 1, 1, 220);
+  const camera = new THREE.PerspectiveCamera(22, 1, 1, 900);
   const view = { w: 1, h: 1, wide: true };
   const stage = createStage(canvas, {
     onResize(w, h) {
@@ -1513,19 +1507,17 @@ export function createScene(canvas, { acts: specs, beats, layerNames, projects: 
   renderer.setClearColor(0x000000, 0);
 
   const scene = new THREE.Scene();
-  const hemi = new THREE.HemisphereLight('#fff4e6', '#0c0c0b', 0.32);
-  // The key light is a studio spot that travels with the camera, so the floor falls away into the dark.
-  const key = new THREE.SpotLight('#ffddb5', 700, 70, 0.6, 0.95, 2);
-  key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
-  key.shadow.radius = 5;
-  key.shadow.bias = -0.0015;
-  key.shadow.normalBias = 0.04;
-  key.shadow.camera.near = 4;
-  key.shadow.camera.far = 44;
-  const fill = new THREE.DirectionalLight('#dfe8ff', 0.45);
-  const back = new THREE.DirectionalLight('#ffe6c4', 0.7);
-  scene.add(hemi, key, key.target, fill, fill.target, back, back.target);
+  const hemi = new THREE.HemisphereLight('#8894bd', '#3a2a20', 0.62);
+  // The sun sits low behind the scene, so everything throws a long shadow towards the road.
+  const sun = new THREE.DirectionalLight('#ffb27a', 2.2);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.radius = 4;
+  sun.shadow.bias = -0.0008;
+  sun.shadow.normalBias = 0.05;
+  Object.assign(sun.shadow.camera, { left: -27, right: 27, top: 18, bottom: -18, near: 1, far: 90 });
+  const fill = new THREE.DirectionalLight('#c3cdee', 0.55);
+  scene.add(hemi, sun, sun.target, fill, fill.target);
 
   const images = new Map();
   const want = (src) => {
@@ -1533,7 +1525,7 @@ export function createScene(canvas, { acts: specs, beats, layerNames, projects: 
     if (!images.has(src)) images.set(src, loadImage(src));
     return images.get(src);
   };
-  const live = { T: 0, target: 0, ptrX: 0, ptrY: 0, sunSide: -0.4 };
+  const live = { T: 0, target: 0, ptrX: 0, ptrY: 0 };
   let onDrawn = null;
   const haloMap = gradientTexture([[0, 'rgba(255,236,170,0.95)'], [0.25, 'rgba(255,186,25,0.5)'], [1, 'rgba(255,186,25,0)']]);
   const W = { scene, camera, view, want, hero, demo, layerNames, all, still, haloMap, aniso: renderer.capabilities.getMaxAnisotropy(), hidden: new Set() };
@@ -1549,75 +1541,29 @@ export function createScene(canvas, { acts: specs, beats, layerNames, projects: 
   const worldLo = acts[0].x0 + acts[0].ext.lo;
   const worldHi = cursor - GAP;
 
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(worldHi - worldLo + 140, 44),
-    new THREE.MeshStandardMaterial({
-      color: '#161514',
-      roughness: 0.78,
-      metalness: 0.05,
-      transparent: true,
-      opacity: 0.9,
-      depthWrite: false,
-      alphaMap: gradientTexture([[0, '#000'], [0.3, '#fff'], [0.72, '#fff'], [1, '#000']], false),
-    }),
-  );
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.set((worldLo + worldHi) / 2, 0, 0);
-  floor.receiveShadow = true;
-  floor.renderOrder = 2;
-  scene.add(floor);
-
-  // Bridges: the request's line across the floor from one act to the next.
-  const bridges = [];
-  for (let j = 0; j < acts.length - 1; j++) {
-    let at = 0;
-    beats.forEach((b, i) => {
-      if (b.act === j) at = i;
-    });
-    const from = acts[j].anchor(beats[at].vt);
-    const to = acts[j + 1].anchor(beats[at + 1].vt);
-    const len = from.distanceTo(to);
-    const turn = -Math.atan2(to.z - from.z, to.x - from.x);
-    const dim = new THREE.Mesh(new THREE.BoxGeometry(len, 0.012, 0.03), glow(AMBER, { transparent: true, opacity: 0.2 }));
-    dim.position.copy(from).lerp(to, 0.5);
-    dim.position.y = 0.012;
-    dim.rotation.y = turn;
-    const lit = new THREE.Mesh(new THREE.BoxGeometry(1, 0.016, 0.045), glow());
-    lit.rotation.y = turn;
-    lit.visible = false;
-    scene.add(dim, lit);
-    bridges.push({ at, from, to, len, lit });
-  }
-  const runner = new THREE.Group();
-  const runnerHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloMap, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, toneMapped: false }));
-  runnerHalo.scale.setScalar(0.9);
-  runner.add(new THREE.Mesh(new THREE.SphereGeometry(0.07, 20, 14), glow('#fff3cf')), runnerHalo, new THREE.PointLight(AMBER, 3, 3.4, 1.4));
-  runner.visible = false;
-  scene.add(runner);
+  const env = buildEnvironment(scene, worldLo, worldHi);
+  const vehicle = makeVehicle(haloMap);
+  scene.add(vehicle.root);
+  const routeStart = acts[0].anchor(beats[0].vt).x;
 
   // ---------- Sharjah daylight ----------
-  // `hour` is local time in the UAE. The studio key warms towards sunset and cools after dark.
+  // `hour` is local time in the UAE. By day the world is in the hour after sunset; after dark it is night.
   function setHour(hour) {
-    const day = clamp((hour - 6.2) / 12.2, 0, 1);
-    const up = Math.sin(day * Math.PI);
     const isDay = hour > 6.2 && hour < 18.4;
-    if (isDay) {
-      key.color.copy(new THREE.Color('#ffb777').lerp(new THREE.Color('#ffe6c9'), clamp(up * 1.5, 0, 1)));
-      key.intensity = 560 + up * 200;
-      fill.color.set('#dfe8ff');
-    } else {
-      key.color.set('#c9d6ff');
-      key.intensity = 470;
-      fill.color.set('#a9bbff');
-    }
-    live.sunSide = isDay ? -Math.cos(day * Math.PI) : -0.7;
-    return { isDay, warm: isDay ? 1 - clamp(up * 1.5, 0, 1) : 0 };
+    const look = env.setHour(isDay ? 'dusk' : 'night');
+    sun.color.set(look.sun);
+    sun.intensity = look.sunPower;
+    hemi.color.set(look.above);
+    hemi.groundColor.set(look.below);
+    return { isDay, warm: isDay ? 1 : 0 };
   }
   setHour(13);
 
   // ---------- Frame ----------
   const cam = V(0, 0, 0);
   const aim = V(0, 0, 0);
+  const at = V(0, 0, 0);
+  const side = V(0, 0, 0);
   let slow = 0;
   let drawn = 0;
   let quality = 0;
@@ -1632,17 +1578,33 @@ export function createScene(canvas, { acts: specs, beats, layerNames, projects: 
     const a = beats[i];
     const b = beats[i + 1];
     let focus;
-    runner.visible = false;
+    // The request on the road: where it is, which vehicle carries it, and how far a change of vehicle has gone.
+    const coasterA = a.ride === 'coaster';
+    const coasterB = b.ride === 'coaster';
+    let from = a.ride;
+    let to = b.ride;
+    let mix = 0;
+    let size = 1;
+    let train = null;
     if (a.act === b.act) {
       // Inside one act: its own time runs with the scroll.
-      const o = acts[a.act].frame(lerp(a.vt, b.vt, k), dt);
+      const act = acts[a.act];
+      const vt = lerp(a.vt, b.vt, k);
+      const o = act.frame(vt, dt);
       cam.copy(o.cam);
       aim.copy(o.aim);
       focus = o.focus;
+      at.copy(act.anchor(vt));
+      if (coasterA || coasterB) {
+        size = 0;
+        train = act;
+      } else if (from !== to) mix = span(0.34, 0.66, k);
     } else {
-      // Between two acts: each holds still, and the camera crosses the floor from one to the other.
-      const oa = acts[a.act].frame(a.vt, dt, { signal: k < 0.04 });
-      const ob = acts[b.act].frame(b.vt, dt, { signal: k > 0.96 });
+      // Between two acts: each holds still, and the camera crosses the desert from one to the other.
+      const A = acts[a.act];
+      const B = acts[b.act];
+      const oa = A.frame(a.vt, dt, { leave: coasterA ? k : undefined });
+      const ob = B.frame(b.vt, dt, { arrive: coasterB ? k : undefined });
       const e = ease(k);
       const hop = Math.sin(Math.PI * k);
       cam.lerpVectors(oa.cam, ob.cam, e);
@@ -1650,22 +1612,32 @@ export function createScene(canvas, { acts: specs, beats, layerNames, projects: 
       cam.z += hop * 4.5;
       aim.lerpVectors(oa.aim, ob.aim, e);
       focus = lerp(oa.focus, ob.focus, e);
-      const bridge = bridges[a.act];
-      if (bridge && k > 0.04 && k < 0.96) {
-        runner.visible = true;
-        runner.position.copy(bridge.from).lerp(bridge.to, e);
-        runner.position.y = 0.05;
+      if (coasterB && !coasterA) {
+        // The road vehicle drives to the start of the track and hands over to the train.
+        at.copy(A.anchor(a.vt)).lerp(side.set(B.x0 + B.ext.lo + 1.6, 0, ROAD_Z), ease(span(0, 0.5, k)));
+        size = 1 - span(0.42, 0.54, k);
+        to = from;
+        if (k >= 0.5) train = B;
+      } else if (coasterA && !coasterB) {
+        // The train runs to the end of the track, and the road vehicle takes over from there.
+        at.copy(side.set(A.x0 + A.ext.hi - 1.6, 0, ROAD_Z)).lerp(B.anchor(b.vt), ease(span(0.5, 1, k)));
+        size = span(0.46, 0.58, k);
+        from = to;
+        if (k < 0.5) train = A;
+      } else if (coasterA) {
+        size = 0;
+        train = B;
+        at.copy(B.anchor(b.vt));
+      } else {
+        at.copy(A.anchor(a.vt)).lerp(B.anchor(b.vt), e);
+        if (from !== to) mix = span(0.36, 0.64, k);
       }
     }
-    for (const br of bridges) {
-      const e = ease(clamp(T - br.at, 0, 1));
-      br.lit.visible = e > 0.001;
-      br.lit.scale.x = Math.max(0.001, br.len * e);
-      br.lit.position.copy(br.from).lerp(br.to, e / 2);
-      br.lit.position.y = 0.014;
-    }
+    vehicle.set(at, from, to, mix, size);
+    env.setRoute(routeStart, train ? train.x0 + train.R.carX() : at.x);
+    env.follow(cam.x);
     // Acts far from the camera are not drawn.
-    for (const act of acts) act.group.visible = cam.x > act.x0 + act.ext.lo - 60 && cam.x < act.x0 + act.ext.hi + 60;
+    for (const act of acts) act.group.visible = cam.x > act.x0 + act.ext.lo - 70 && cam.x < act.x0 + act.ext.hi + 70;
 
     camera.position.copy(cam);
     if (!still) {
@@ -1673,12 +1645,10 @@ export function createScene(canvas, { acts: specs, beats, layerNames, projects: 
       camera.position.y += live.ptrY * 0.35;
     }
     camera.lookAt(aim);
-    key.position.set(focus + live.sunSide * 7, 13, 9.5);
-    key.target.position.set(focus, 2.2, 0);
-    fill.position.set(focus + 9, 5, 6);
+    sun.position.set(focus - 17, 11, -19);
+    sun.target.position.set(focus, 0, 2);
+    fill.position.set(focus + 6, 8, 22);
     fill.target.position.set(focus, 2, 0);
-    back.position.set(focus + 4, 6, -9);
-    back.target.position.set(focus, 2, 0);
     renderer.render(scene, camera);
     if ((drawn += 1) === 3) onDrawn?.();
 
@@ -1690,7 +1660,7 @@ export function createScene(canvas, { acts: specs, beats, layerNames, projects: 
       renderer.setPixelRatio(Math.min(devicePixelRatio || 1, caps[quality]));
       stage.size.width = 0;
       stage.fit();
-      if (quality === caps.length - 1) key.castShadow = false;
+      if (quality === caps.length - 1) sun.castShadow = false;
     }
   }
 
@@ -1765,6 +1735,7 @@ export function createScene(canvas, { acts: specs, beats, layerNames, projects: 
     },
     // How a project's name is shown in 3D: standing on the floor, carried by the centrepiece itself, or not at all.
     nameMode: (id) => actOf(id)?.nameMode ?? 'none',
+    nameClear: (id) => actOf(id)?.nameClear ?? 0.6,
     // Projects whose text runs too long for the name to stand beside it: the page shows the name instead.
     hideNames(ids) {
       W.hidden = new Set(ids);

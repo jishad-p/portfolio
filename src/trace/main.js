@@ -214,29 +214,32 @@ const outroPanel = h(
 // ---------- The running order ----------
 // Each of the five 3D designs suits some of the work, so the full site uses them all. An act is one
 // design and the projects it shows; the camera travels from act to act as the page scrolls.
+// `ride` is the vehicle that carries the request along the road there: a car to Changan, a truck with
+// tools to Bin Hilal, a scooter after that, and a roller coaster on the track.
 const MIX = [
-  { kind: 'devices', hero: true, projects: [] },
-  { kind: 'gallery', projects: ['changan', 'binhilal'] },
-  { kind: 'phone', demo: true, projects: ['nss'] },
-  { kind: 'ball', projects: ['devoc', 'ateit'] },
-  { kind: 'printer', projects: ['alhind', 'sinca', 'myskilldb'] },
-  { kind: 'devices', projects: ['cassie'], outro: true },
+  { kind: 'devices', hero: true, projects: [], ride: 'car' },
+  { kind: 'gallery', projects: ['changan', 'binhilal'], ride: { changan: 'car', binhilal: 'truck' } },
+  { kind: 'phone', demo: true, projects: ['nss'], ride: 'scooter' },
+  { kind: 'ball', projects: ['devoc', 'ateit'], ride: 'coaster' },
+  { kind: 'printer', projects: ['alhind', 'sinca', 'myskilldb'], ride: 'scooter' },
+  { kind: 'devices', projects: ['cassie'], outro: true, ride: 'scooter' },
 ];
 // The order of the panels on the page, and where each one falls in its act's own time:
 // 0 is the opening, 1 to 6 the request walkthrough, 7 onwards one per project, then the close.
 function planFor(concept) {
-  const acts = concept.id === 'mix' ? MIX : [{ kind: concept.id, hero: true, demo: true, projects: projects.map((p) => p.id), outro: true }];
+  const acts =
+    concept.id === 'mix' ? MIX : [{ kind: concept.id, hero: true, demo: true, projects: projects.map((p) => p.id), outro: true, ride: concept.id === 'ball' ? 'coaster' : 'car' }];
   const order = [];
   const beats = [];
   acts.forEach((act, i) => {
-    const add = (panel, vt) => {
+    const add = (panel, vt, id) => {
       panel.dataset.style = act.kind;
       order.push(panel);
-      beats.push({ act: i, vt });
+      beats.push({ act: i, vt, ride: typeof act.ride === 'string' ? act.ride : act.ride[id] });
     };
     if (act.hero) add(heroPanel, 0);
     if (act.demo) [introPanel, ...stepPanels].forEach((panel, j) => add(panel, 1 + j));
-    act.projects.forEach((id, j) => add(stopPanels[projects.indexOf(byId(id))], 7 + j));
+    act.projects.forEach((id, j) => add(stopPanels[projects.indexOf(byId(id))], 7 + j, id));
     if (act.outro) add(outroPanel, 7 + act.projects.length);
   });
   return { acts: acts.map((act) => ({ ...act, projects: act.projects.map(byId) })), order, beats };
@@ -478,7 +481,7 @@ function measure() {
     if (mode === 'none') continue;
     const top = p.getBoundingClientRect().top;
     const shown = [...p.children].filter((c) => c.offsetHeight > 0 && !c.classList.contains('stop__name'));
-    const long = mode === 'floor' && Math.max(...shown.map((c) => c.getBoundingClientRect().bottom - top)) > innerHeight * 0.6;
+    const long = mode === 'floor' && Math.max(...shown.map((c) => c.getBoundingClientRect().bottom - top)) > innerHeight * scene.nameClear(p.dataset.project);
     p.classList.toggle('name-3d', !long);
     if (long) hidden.push(p.dataset.project);
   }
