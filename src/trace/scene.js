@@ -1,8 +1,9 @@
-// The stage. A stack of the five layers of a product, with a phone and a browser standing on it, rides
-// along a rail from one project to the next. Everything here is a function of how far the page has scrolled.
+// The stage for Trace. One engine (floor, lights, camera, scroll timeline, the request's signal)
+// and five interchangeable centrepieces. Everything is a function of how far the page has scrolled.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { createStage, runLoop, damp, clamp, oklch, prefersReducedMotion } from '../shared/stage.js';
+import qrcode from 'qrcode-generator';
+import { createStage, damp, clamp, lerp, oklch, roundedRect, prefersReducedMotion } from '../shared/stage.js';
 import { PHONE, BROWSER, makeDevice, loadImage, cover } from '../mockups/devices.js';
 
 const PAPER = '#edece7';
@@ -10,44 +11,19 @@ const AMBER = '#ffba19';
 const DIM = '#5f5e59';
 const MONO = '"DM Mono", ui-monospace, "SFMono-Regular", monospace';
 const DISPLAY = '"Clash Grotesk", "Instrument Sans Variable", system-ui, sans-serif';
-const BODY_ON = new THREE.Color('#2b2a27');
-const BODY_OFF = new THREE.Color('#151413');
-
-const TIER_H = 0.5;
-const TIER_D = 2.3;
-const GAP_SHUT = 0.05;
-const GAP_OPEN = 0.34;
-const FRONT = TIER_D / 2;
-// The top tier is split in two: the website's half and the mobile app's half.
-const TIERS = [
-  { key: 'web', row: 0, w: 4.4, x: -1.375, n: '01' },
-  { key: 'mobile', row: 0, w: 2.3, x: 2.175, n: '02' },
-  { key: 'api', row: 1, w: 6.9, x: -0.125, n: '03' },
-  { key: 'data', row: 2, w: 6.9, x: -0.125, n: '04' },
-  { key: 'release', row: 3, w: 6.9, x: -0.125, n: '05' },
-];
-const PHONE_SCALE = 0.78;
-// The stack stands on the floor (y = 0) and grows upward as it opens.
-const rowY = (row, gap) => TIER_H / 2 + (3 - row) * (TIER_H + gap);
-const topY = (gap) => 4 * TIER_H + 3 * gap;
-// The right-hand end of the stack is a dark rail: the track the request runs down.
-const RAIL_W = 0.6;
-const RAIL_X = 3.325 - 0.05 - (RAIL_W - 0.05) / 2;
-const RAIL_Z = FRONT + 0.8;
-// Distance along the floor from one project to the next.
-const STRIDE = 15;
-
-// Where the camera stands, relative to the stack: a direction, a distance and a point to look at.
-const POSE = {
-  hero: { dir: [-0.34, 0.2, 0.92], dist: 25.5, aim: [-0.9, 4.0, 0] },
-  demo: { dir: [0.2, 0.1, 0.97], dist: 21.5, aim: [-0.95, 3.05, 0] },
-  close: { dir: [0.3, 0.07, 0.95], dist: 19.6, aim: [-1.35, 2.8, 0] },
-  ride: { dir: [-0.26, 0.12, 0.96], dist: 23.4, aim: [-1.35, 3.45, 0] },
-  rideB: { dir: [-0.12, 0.15, 0.98], dist: 23.8, aim: [-1.5, 3.4, 0] },
-  outro: { dir: [0, 0.3, 0.95], dist: 22.5, aim: [-2.3, 2.85, 0] },
-};
+const ORDER = ['mobile', 'web', 'api', 'data', 'release'];
 const ease = (x) => x * x * (3 - 2 * x);
 const span = (a, b, x) => clamp((x - a) / (b - a), 0, 1);
+const two = (n) => String(n).padStart(2, '0');
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+export const CONCEPTS = [
+  { id: 'devices', title: 'Devices only' },
+  { id: 'ball', title: 'Request as a ball' },
+  { id: 'printer', title: 'Ticket printer' },
+  { id: 'phone', title: 'Exploded phone' },
+  { id: 'gallery', title: 'Gallery corridor' },
+];
 
 // Machines without a graphics card draw WebGL on the processor, far too slowly for this scene.
 export function softwareGL() {
@@ -63,126 +39,176 @@ export function softwareGL() {
   }
 }
 
+// ---------- Drawing helpers ----------
 function mono(c, size, weight = 400) {
   c.font = `${weight} ${size}px ${MONO}`;
   if ('letterSpacing' in c) c.letterSpacing = `${size * 0.02}px`;
-  if ('fontStretch' in c) c.fontStretch = 'normal';
 }
 function display(c, size, weight = 500) {
   c.font = `${weight} ${size}px ${DISPLAY}`;
   if ('letterSpacing' in c) c.letterSpacing = `${-size * 0.03}px`;
 }
-
-// ---------- Tiers ----------
-function makeTier(spec, name) {
-  const group = new THREE.Group();
-  const material = new THREE.MeshStandardMaterial({ color: BODY_OFF.clone(), roughness: 0.58, metalness: 0.12, emissive: new THREE.Color(AMBER), emissiveIntensity: 0 });
-  const body = new THREE.Mesh(new RoundedBoxGeometry(spec.w, TIER_H, TIER_D, 3, 0.035), material);
-  body.castShadow = body.receiveShadow = true;
-
-  const rail = spec.key === 'web' ? 0 : RAIL_W;
-  const labelW = spec.w - 0.1 - rail;
+function gradientTexture(stops, radial = true) {
   const canvas = document.createElement('canvas');
-  canvas.width = Math.round(labelW * 300);
-  canvas.height = Math.round((TIER_H - 0.1) * 300);
+  canvas.width = canvas.height = 256;
+  const c = canvas.getContext('2d');
+  const g = radial ? c.createRadialGradient(128, 128, 0, 128, 128, 128) : c.createLinearGradient(0, 0, 0, 256);
+  for (const [at, color] of stops) g.addColorStop(at, color);
+  c.fillStyle = g;
+  c.fillRect(0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(canvas);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+// A flat sign that can be redrawn. `px` is canvas pixels per world unit.
+function sign(w, h, px = 300, extra = {}) {
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(w * px);
+  canvas.height = Math.round(h * px);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
-  const label = new THREE.Mesh(
-    new THREE.PlaneGeometry(labelW, TIER_H - 0.1),
-    new THREE.MeshBasicMaterial({ map: texture, transparent: true, toneMapped: false }),
-  );
-  label.position.set(-rail / 2, 0, FRONT + 0.004);
-  // A thin amber line along the top edge: on when this layer is one I built.
-  const edge = new THREE.Mesh(
-    new THREE.BoxGeometry(spec.w - 0.08, 0.028, 0.03),
-    new THREE.MeshBasicMaterial({ color: AMBER, transparent: true, opacity: 0, toneMapped: false }),
-  );
-  edge.position.set(0, TIER_H / 2 - 0.02, FRONT + 0.006);
-  group.add(body, label, edge);
-  if (rail) {
-    const strip = new THREE.Mesh(new THREE.PlaneGeometry(RAIL_W - 0.05, TIER_H - 0.1), new THREE.MeshBasicMaterial({ color: '#0c0c0b', toneMapped: false }));
-    strip.position.set(spec.w / 2 - 0.05 - (RAIL_W - 0.05) / 2, 0, FRONT + 0.004);
-    group.add(strip);
-  }
-  group.position.x = spec.x;
-  return { ...spec, name: name.toUpperCase(), group, material, edge, canvas, texture, lit: false, tool: '', heat: 0, drawn: '' };
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: texture, transparent: true, toneMapped: false, depthWrite: false, ...extra }));
+  mesh.renderOrder = 3;
+  let last = null;
+  mesh.userData.draw = (key, draw) => {
+    if (key === last) return;
+    last = key;
+    const c = canvas.getContext('2d');
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, canvas.width, canvas.height);
+    draw(c, canvas.width, canvas.height);
+    texture.needsUpdate = true;
+  };
+  mesh.userData.reset = () => (last = null);
+  return mesh;
 }
-
-function paintTier(tier) {
-  const key = `${tier.lit}|${tier.tool}`;
-  if (tier.drawn === key) return;
-  tier.drawn = key;
-  const c = tier.canvas.getContext('2d');
-  const { width: W, height: H } = tier.canvas;
-  c.clearRect(0, 0, W, H);
+const dark = (color = '#1c1b19', rough = 0.5, metal = 0.25, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...extra });
+const glow = (color = AMBER, extra = {}) => new THREE.MeshBasicMaterial({ color, toneMapped: false, ...extra });
+function box(w, h, d, mat, r = 0.03) {
+  const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, r), mat);
+  m.castShadow = m.receiveShadow = true;
+  return m;
+}
+function drawLayerLabel(c, W, H, n, name, on, size = 44, tool = '') {
   c.textBaseline = 'middle';
   c.textAlign = 'left';
-  const pad = 30;
-  const y = H / 2 + 6;
-  const num = `(${tier.n})`;
-  let size = 50;
-  mono(c, size);
-  while (size > 34 && c.measureText(`${num}  ${tier.name}`).width + pad * 2 > W) mono(c, (size -= 2));
-  c.fillStyle = tier.lit ? AMBER : DIM;
-  c.fillText(num, pad, y);
-  const x = pad + c.measureText(num).width + size * 0.5;
-  c.fillStyle = tier.lit ? PAPER : DIM;
-  c.fillText(tier.name, x, y);
-  const used = x + c.measureText(tier.name).width + pad;
-  if (tier.lit && tier.tool) {
-    const tool = tier.tool.toUpperCase();
-    mono(c, 40);
-    if (used + c.measureText(tool).width + pad < W) {
+  let s = size;
+  mono(c, s);
+  while (s > 26 && c.measureText(`(${n}) ${name}`).width + 28 > W) mono(c, (s -= 2));
+  c.fillStyle = on ? AMBER : DIM;
+  c.fillText(`(${n})`, 14, H / 2 + 4);
+  c.fillStyle = on ? PAPER : DIM;
+  const x = 14 + c.measureText(`(${n}) `).width;
+  c.fillText(name, x, H / 2 + 4);
+  if (on && tool) {
+    const used = x + c.measureText(name).width + 30;
+    mono(c, s * 0.8);
+    if (used + c.measureText(tool).width + 14 < W) {
       c.textAlign = 'right';
       c.fillStyle = '#a3a29c';
-      c.fillText(tool, W - pad, y);
+      c.fillText(tool, W - 14, H / 2 + 4);
+      c.textAlign = 'left';
     }
   }
-  tier.texture.needsUpdate = true;
 }
+// Simple line drawings for each layer, in a 430 by 895 space.
+function stroke(c, a, b, d, e) {
+  c.beginPath();
+  c.moveTo(a, b);
+  c.lineTo(d, e);
+  c.stroke();
+}
+function arrow(c, a, b, d, e, head = 16) {
+  stroke(c, a, b, d, e);
+  const ang = Math.atan2(e - b, d - a);
+  stroke(c, d, e, d - head * Math.cos(ang - 0.5), e - head * Math.sin(ang - 0.5));
+  stroke(c, d, e, d - head * Math.cos(ang + 0.5), e - head * Math.sin(ang + 0.5));
+}
+const ART = {
+  mobile(c) {
+    c.strokeRect(70, 150, 290, 120);
+    c.strokeRect(70, 310, 130, 130);
+    c.strokeRect(230, 310, 130, 130);
+    for (const y of [500, 560, 620]) stroke(c, 70, y, 360, y);
+  },
+  web(c) {
+    c.strokeRect(60, 190, 310, 380);
+    stroke(c, 60, 260, 370, 260);
+    c.strokeRect(90, 300, 110, 110);
+    for (const y of [310, 360, 410, 480, 530]) stroke(c, y < 430 ? 230 : 90, y, 340, y);
+  },
+  api(c) {
+    for (const x of [120, 310]) {
+      c.beginPath();
+      c.arc(x, 330, 46, 0, Math.PI * 2);
+      c.stroke();
+    }
+    arrow(c, 176, 310, 254, 310);
+    arrow(c, 254, 352, 176, 352);
+    for (const y of [470, 520, 570]) stroke(c, 100, y, 330, y);
+  },
+  data(c) {
+    for (const y of [230, 330, 430]) {
+      c.beginPath();
+      c.ellipse(215, y, 110, 34, 0, 0, Math.PI * 2);
+      c.stroke();
+    }
+    stroke(c, 105, 230, 105, 430);
+    stroke(c, 325, 230, 325, 430);
+    for (const y of [540, 590]) stroke(c, 100, y, 330, y);
+  },
+  release(c) {
+    arrow(c, 215, 470, 215, 220, 34);
+    c.beginPath();
+    c.moveTo(110, 430);
+    c.lineTo(110, 540);
+    c.lineTo(320, 540);
+    c.lineTo(320, 430);
+    c.stroke();
+  },
+};
 
 // ---------- Screens ----------
-function paintBrowser(device, item, image) {
+function paintBrowser(device, item, image, chrome = true) {
   const c = device.canvas.getContext('2d');
   const { width: W, height: H } = device.canvas;
-  const bar = 76;
+  const bar = chrome ? 76 : 0;
   c.textBaseline = 'alphabetic';
   c.textAlign = 'left';
-  c.fillStyle = '#edece7';
-  c.fillRect(0, 0, W, bar);
-  c.fillStyle = '#c4c3bd';
-  for (const x of [42, 76, 110]) {
+  if (chrome) {
+    c.fillStyle = '#edece7';
+    c.fillRect(0, 0, W, bar);
+    c.fillStyle = '#c4c3bd';
+    for (const x of [42, 76, 110]) {
+      c.beginPath();
+      c.arc(x, bar / 2, 9, 0, Math.PI * 2);
+      c.fill();
+    }
+    c.fillStyle = '#ffffff';
     c.beginPath();
-    c.arc(x, bar / 2, 9, 0, Math.PI * 2);
+    c.roundRect(172, 17, 720, 42, 6);
     c.fill();
+    mono(c, 21);
+    c.fillStyle = '#3c3b38';
+    c.fillText(item.links?.find((l) => l.type === 'site')?.label ?? 'private platform', 196, 46);
   }
-  c.fillStyle = '#ffffff';
-  c.beginPath();
-  c.roundRect(172, 17, 720, 42, 6);
-  c.fill();
-  mono(c, 21);
-  c.fillStyle = '#3c3b38';
-  const address = item.links?.find((l) => l.type === 'site')?.label ?? 'private platform';
-  c.fillText(address, 196, 46);
-  if (image) {
-    cover(c, image, 0, bar, W, H - bar);
-  } else {
+  if (image) cover(c, image, 0, bar, W, H - bar);
+  else {
     // No public screenshot: a plain card that says what the product is.
     c.fillStyle = '#0c0c0b';
     c.fillRect(0, bar, W, H - bar);
     c.fillStyle = PAPER;
-    display(c, 170);
-    c.fillText(item.name, 84, bar + 300);
-    mono(c, 30);
+    display(c, W * 0.12);
+    c.fillText(item.name, W * 0.06, bar + H * 0.36);
+    mono(c, W * 0.021);
     c.fillStyle = '#92918b';
-    c.fillText(item.kind.toUpperCase(), 92, bar + 380);
+    c.fillText(item.kind.toUpperCase(), W * 0.065, bar + H * 0.45);
     c.fillStyle = AMBER;
-    c.fillText('INTERNAL PLATFORM. SCREENS ARE NOT PUBLIC.', 92, H - 90);
+    c.fillText('INTERNAL PLATFORM. SCREENS ARE NOT PUBLIC.', W * 0.065, H * 0.9);
   }
   device.texture.needsUpdate = true;
 }
-
 function phoneChrome(c, W, H) {
   c.fillStyle = '#050608';
   c.beginPath();
@@ -193,25 +219,27 @@ function phoneChrome(c, W, H) {
   c.roundRect(W / 2 - 110, H - 34, 220, 9, 5);
   c.fill();
 }
-
 function paintPhone(device, image, ownStatusBar) {
   const c = device.canvas.getContext('2d');
   const { width: W, height: H } = device.canvas;
-  if (!image) {
-    c.fillStyle = '#0c0c0b';
-    c.fillRect(0, 0, W, H);
-  } else if (ownStatusBar) {
-    cover(c, image, 0, 0, W, H);
-  } else {
+  c.fillStyle = '#0c0c0b';
+  c.fillRect(0, 0, W, H);
+  if (image && ownStatusBar) cover(c, image, 0, 0, W, H);
+  else if (image) {
     // A strip in the screen's own top colour keeps the camera cut-out off the page header.
-    const strip = 92;
-    c.drawImage(image, 2, 2, 1, 1, 0, 0, W, strip);
-    cover(c, image, 0, strip, W, H - strip);
+    c.drawImage(image, 2, 2, 1, 1, 0, 0, W, 92);
+    cover(c, image, 0, 92, W, H - 92);
   }
   phoneChrome(c, W, H);
   device.texture.needsUpdate = true;
 }
-
+function qrCells(text) {
+  const qr = qrcode(0, 'M');
+  qr.addData(text);
+  qr.make();
+  const n = qr.getModuleCount();
+  return Array.from({ length: n }, (_, r) => Array.from({ length: n }, (_, k) => qr.isDark(r, k)));
+}
 function paintQR(device, modules, caption) {
   const c = device.canvas.getContext('2d');
   const { width: W, height: H } = device.canvas;
@@ -238,21 +266,8 @@ function paintQR(device, modules, caption) {
   device.texture.needsUpdate = true;
 }
 
-function gradientTexture(stops, radial = true) {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 256;
-  const c = canvas.getContext('2d');
-  const g = radial ? c.createRadialGradient(128, 128, 0, 128, 128, 128) : c.createLinearGradient(0, 0, 0, 256);
-  for (const [at, color] of stops) g.addColorStop(at, color);
-  c.fillStyle = g;
-  c.fillRect(0, 0, 256, 256);
-  const t = new THREE.CanvasTexture(canvas);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
 // A project's name as a wall of type standing on the floor, with its reflection below.
-function makeName(text) {
+function makeName(text, maxWidth) {
   const canvas = document.createElement('canvas');
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -265,39 +280,799 @@ function makeName(text) {
   below.renderOrder = 1;
   const group = new THREE.Group();
   group.add(upright, below);
-  const name = { text, group, upright, below, material, mirror, canvas, texture, width: 1, height: 1 };
+  const name = { text, maxWidth, group, upright, below, material, mirror, canvas, texture };
   drawName(name);
   return name;
 }
 function drawName(name) {
   const c = name.canvas.getContext('2d');
-  const size = 300;
-  display(c, size);
+  display(c, 300);
   const w = Math.ceil(c.measureText(name.text).width) + 40;
   name.canvas.width = Math.min(w, 2400);
   name.canvas.height = 400;
-  const k = name.canvas.width / w;
-  display(c, size * k);
+  display(c, (300 * name.canvas.width) / w);
   c.textBaseline = 'alphabetic';
   c.fillStyle = PAPER;
   c.fillText(name.text, 14, 310);
   name.texture.needsUpdate = true;
-  // Sized to fit the space to the left of the stack.
   const aspect = name.canvas.width / name.canvas.height;
-  name.height = clamp(6 / aspect, 0.9, 2.4);
-  name.width = name.height * aspect;
-  // The baseline sits at 310 of 400 from the top, so 0.225 of the plane hangs below the floor line.
-  name.upright.scale.set(name.width, name.height, 1);
-  name.upright.position.set(name.width / 2, name.height * 0.275, 0);
-  name.below.scale.set(name.width, -name.height, 1);
-  name.below.position.set(name.width / 2, -name.height * 0.275, 0);
+  const height = clamp(name.maxWidth / aspect, 0.9, 2.4);
+  name.upright.scale.set(height * aspect, height, 1);
+  name.upright.position.set((height * aspect) / 2, height * 0.275, 0);
+  name.below.scale.set(height * aspect, -height, 1);
+  name.below.position.set((height * aspect) / 2, -height * 0.275, 0);
 }
 
-// ---------- Scene ----------
-export function createScene(canvas, { layerNames, projects, demo, hero, timeline }) {
+// A small plate naming one layer: amber when it is one I built.
+function layerPlate(key, name, w, h, size) {
+  const group = new THREE.Group();
+  const base = box(w, h, 0.05, dark('#171615', 0.6, 0.1), 0.012);
+  const label = sign(w - 0.04, h - 0.04);
+  label.position.z = 0.03;
+  const edge = new THREE.Mesh(new THREE.BoxGeometry(w, 0.02, 0.06), glow(AMBER, { transparent: true, opacity: 0 }));
+  edge.position.y = h / 2 + 0.01;
+  group.add(base, label, edge);
+  const n = two(ORDER.indexOf(key) + 1);
+  const plate = { key, group, base, label, edge, heat: 0 };
+  plate.set = (on, tool, dt, rate) => {
+    label.userData.draw(`${on}|${tool}`, (c, W, H) => drawLayerLabel(c, W, H, n, name, on, size, tool));
+    base.material.color.lerp(new THREE.Color(on ? '#2b2a27' : '#151413'), 1 - Math.exp(-6 * rate * dt));
+    edge.material.opacity = damp(edge.material.opacity, on ? 1 : 0, 7 * rate, dt);
+  };
+  return plate;
+}
+
+// =====================================================================================
+// Centrepieces. Each builds its objects and returns how to update them, where the
+// camera stands, and the path the request takes through it.
+// =====================================================================================
+
+// ---------- 1. Devices only: a laptop and a phone, with the five layers as plates in front ----------
+function buildDevices(ctx) {
+  const g = ctx.rig;
+  const body = dark('#232220', 0.36, 0.7);
+  const laptop = new THREE.Group();
+  const deck = box(4.6, 0.13, 3.05, body, 0.05);
+  deck.position.y = 0.065;
+  const keys = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 1.45), new THREE.MeshStandardMaterial({ color: '#111110', roughness: 0.7 }));
+  keys.rotation.x = -Math.PI / 2;
+  keys.position.set(0, 0.132, -0.45);
+  const pad = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.9), new THREE.MeshStandardMaterial({ color: '#2c2b28', roughness: 0.3, metalness: 0.6 }));
+  pad.rotation.x = -Math.PI / 2;
+  pad.position.set(0, 0.132, 0.9);
+  const lid = makeDevice(BROWSER, body, ctx.aniso);
+  lid.group.children[0].castShadow = true;
+  const hinge = new THREE.Group();
+  hinge.position.set(0, 0.13, -1.47);
+  lid.group.position.y = BROWSER.h / 2 + 0.03;
+  hinge.add(lid.group);
+  laptop.add(deck, keys, pad, hinge);
+  laptop.position.set(0.85, 0, -0.1);
+  laptop.rotation.y = -0.2;
+  const phone = makeDevice(PHONE, dark('#141413', 0.36, 0.6), ctx.aniso);
+  phone.group.children[0].castShadow = true;
+  const PS = 0.92;
+  const home = { x: -3.3, z: 1.0, ry: 0.36 };
+  g.add(laptop, phone.group);
+
+  const plates = ORDER.map((k, i) => {
+    const p = layerPlate(k, ctx.layerNames[k].toUpperCase(), 1.38, 0.34, 42);
+    p.group.position.set(-3.55 + i * 1.52, 0.2, 2.35);
+    p.group.rotation.x = -0.32;
+    g.add(p.group);
+    return p;
+  });
+  const lapGlow = new THREE.PointLight('#ffffff', 0, 9, 1.6);
+  lapGlow.position.set(0.85, 1.6, 2.4);
+  const phoneGlow = new THREE.PointLight('#ffffff', 0, 6, 1.6);
+  phoneGlow.position.set(-3.1, 1.4, 2.4);
+  g.add(lapGlow, phoneGlow);
+  const st = { lid: 1, ph: 1, grow: 1, z: home.z };
+  const row = (i) => V(-3.55 + i * 1.52, 0.47, 2.44);
+
+  return {
+    names: { offset: -7.8, width: 3.3, z: 1.3 },
+    railZ: 3.0,
+    path: { parent: g, points: [V(-3.2, 1.45, 1.25), row(0), row(2), row(3), row(4), V(3.3, 0.03, 3.0)], at: { api: 2, data: 3 } },
+    poses: {
+      hero: { dir: [-0.26, 0.16, 0.95], dist: 24.5, aim: [-0.3, 3.0, 0] },
+      demo: { dir: [-0.08, 0.17, 0.98], dist: 19.5, aim: [-1.5, 1.7, 0] },
+      close: { dir: [0.06, 0.15, 0.99], dist: 17.5, aim: [-1.9, 1.35, 0.6] },
+      ride: { dir: [-0.26, 0.14, 0.96], dist: 20.5, aim: [-1.3, 1.55, 0] },
+      rideB: { dir: [-0.12, 0.17, 0.98], dist: 21, aim: [-1.5, 1.5, 0] },
+      outro: { dir: [0, 0.24, 0.97], dist: 21.5, aim: [-2.6, 1.9, 0] },
+    },
+    showQR: () => true,
+    update(s) {
+      ctx.syncScreens(s, phone, lid);
+      // The lid shuts between projects and opens on the next one. No website: it stays shut.
+      st.lid = damp(st.lid, s.showBrowser ? 1 - s.travel : 0, 12 * s.rate, s.dt);
+      hinge.rotation.x = lerp(1.5, -0.2, ease(st.lid));
+      // No app in this project: the phone is put down on its back with the screen off.
+      st.ph = damp(st.ph, s.showPhone ? 1 : 0, 5 * s.rate, s.dt);
+      const up = ease(st.ph);
+      phone.group.children[1].material.color.setScalar(lerp(0.03, 1, up));
+      const big = s.qr ? 1.32 : 1;
+      st.grow = damp(st.grow, big, 5 * s.rate, s.dt);
+      st.z = damp(st.z, home.z + (big > 1 ? 1.2 : 0), 5 * s.rate, s.dt);
+      const half = (PHONE.h * PS * st.grow) / 2;
+      const lean = (1 - up) * (Math.PI / 2 - 0.02);
+      phone.group.scale.setScalar(PS * st.grow);
+      phone.group.position.set(home.x + (st.grow - 1) * 1.9, 0.02 + Math.cos(lean) * half + (1 - up) * 0.09, st.z - Math.sin(lean) * half);
+      if (big > 1) phone.group.rotation.set(0, damp(phone.group.rotation.y, Math.atan2(s.camera.position.x - (g.position.x + home.x), s.camera.position.z - st.z), 5 * s.rate, s.dt), 0);
+      else phone.group.rotation.set(-0.05 * up - lean, (home.ry + s.spin) * up, 0);
+      lapGlow.color.copy(s.tint);
+      phoneGlow.color.copy(s.tint);
+      lapGlow.intensity = st.lid * 4.5;
+      phoneGlow.intensity = st.ph * 3;
+      for (const p of plates) p.set(s.lit.has(p.key), '', s.dt, s.rate);
+    },
+  };
+}
+
+// ---------- 4. Exploded phone: one device, with glass sheets for the layers behind it ----------
+function buildPhone(ctx) {
+  const fan = new THREE.Group();
+  fan.position.set(1.2, 0, 0.9);
+  fan.rotation.y = -0.95;
+  ctx.rig.add(fan);
+  const S = 1.2;
+  const BS = 0.82;
+  const GAP = 1.5;
+  const phone = makeDevice(PHONE, dark('#141413', 0.36, 0.6), ctx.aniso);
+  const browser = makeDevice(BROWSER, dark('#1d1c1a', 0.45, 0.3), ctx.aniso);
+  phone.group.scale.setScalar(S);
+  browser.group.scale.setScalar(BS);
+  for (const d of [phone, browser]) {
+    d.group.children[0].castShadow = true;
+    fan.add(d.group);
+  }
+  const sizes = { tall: [PHONE.w * S, PHONE.h * S, PHONE.r * S], wide: [BROWSER.w * BS, BROWSER.h * BS, BROWSER.r * BS] };
+  const makeSheets = (kind) =>
+    [0, 1, 2, 3].map((i) => {
+      const [w, h, r] = sizes[kind];
+      const group = new THREE.Group();
+      const shape = roundedRect(w, h, r);
+      const glass = new THREE.Mesh(new THREE.ShapeGeometry(shape, 24), new THREE.MeshPhysicalMaterial({ color: '#1c1b19', roughness: 0.15, transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false }));
+      const drawing = sign(w, h, kind === 'tall' ? 250 : 200, { side: THREE.DoubleSide });
+      drawing.position.z = 0.004;
+      group.add(glass, drawing);
+      group.position.y = h / 2 + 0.02;
+      group.renderOrder = 4 + (4 - i);
+      fan.add(group);
+      return { group, glass, drawing, kind, w, h };
+    });
+  const sheets = { tall: makeSheets('tall'), wide: makeSheets('wide') };
+  const drawSheet = (sheet, key, on, tool, name) =>
+    sheet.drawing.userData.draw(`${key}|${on}|${tool}`, (c, W, H) => {
+      const tall = sheet.kind === 'tall';
+      c.strokeStyle = on ? AMBER : '#6b6a65';
+      c.lineWidth = Math.max(3, W * 0.012);
+      c.beginPath();
+      c.roundRect(3, 3, W - 6, H - 6, tall ? W * 0.16 : W * 0.035);
+      c.stroke();
+      c.save();
+      const k = tall ? W / 430 : (H / 895) * 1.25;
+      c.translate(tall ? 0 : W * 0.5 - 215 * k, tall ? 0 : -H * 0.22);
+      c.scale(k, k);
+      c.lineWidth = 6;
+      c.lineCap = 'round';
+      ART[key](c);
+      c.restore();
+      const u = W / (tall ? 430 : 900);
+      mono(c, 30 * u);
+      c.textBaseline = 'alphabetic';
+      c.fillStyle = on ? AMBER : DIM;
+      c.fillText(`(${two(ORDER.indexOf(key) + 1)})`, 56 * u, H - 135 * u);
+      c.fillStyle = on ? PAPER : DIM;
+      c.fillText(name.toUpperCase(), 56 * u, H - 95 * u);
+      if (on && tool) {
+        mono(c, 22 * u);
+        c.fillStyle = '#a3a29c';
+        c.fillText(tool.toUpperCase().slice(0, 26), 56 * u, H - 60 * u);
+      }
+    });
+  const st = { open: 0.05, front: 'tall' };
+  const hy = sizes.tall[1] * 0.56;
+  ctx.scene.updateMatrixWorld(true);
+  const floorPoint = fan.worldToLocal(V(3.2, 0.03, 3.3));
+
+  return {
+    names: { offset: -7.5, width: 3.6, z: 1.4 },
+    railZ: 3.3,
+    railDot: 3.2,
+    path: { parent: fan, points: [V(0.1, hy, GAP * 2 + 0.1), V(0.1, hy, 0), V(0.1, hy, -GAP), V(0.1, hy, -GAP * 2), floorPoint], at: { api: 1, data: 2 } },
+    poses: {
+      hero: { dir: [-0.2, 0.15, 0.97], dist: 25, aim: [-0.2, 3.3, 0] },
+      demo: { dir: [-0.1, 0.15, 0.98], dist: 19.5, aim: [-1.3, 2.05, 0] },
+      close: { dir: [0.04, 0.13, 0.99], dist: 17.5, aim: [-0.9, 2.05, 0] },
+      ride: { dir: [-0.2, 0.15, 0.97], dist: 19.5, aim: [-1.4, 2.05, 0] },
+      rideB: { dir: [-0.1, 0.17, 0.98], dist: 20, aim: [-1.5, 2.0, 0] },
+      outro: { dir: [0, 0.22, 0.97], dist: 21, aim: [-2.4, 2.1, 0] },
+    },
+    showQR: () => true,
+    update(s) {
+      const project = s.what.kind === 'project' ? s.what.project : null;
+      const front = project && !project.phoneScreen ? 'wide' : 'tall';
+      // The sheets fold into the device while it travels, and fan out again when it stops.
+      st.open = damp(st.open, front !== st.front ? 0.04 : 1 - 0.96 * s.travel, 10 * s.rate, s.dt);
+      fan.rotation.y = damp(fan.rotation.y, front === 'wide' ? -0.6 : -0.95, 4 * s.rate, s.dt);
+      if (st.open < 0.12 || s.still) st.front = front;
+      const gap = GAP * st.open;
+      ctx.syncScreens({ ...s, showPhone: true, showBrowser: true }, phone, browser);
+      phone.group.visible = st.front === 'tall';
+      browser.group.visible = st.front === 'wide';
+      const dev = st.front === 'tall' ? phone : browser;
+      const size = st.front === 'tall' ? S : BS;
+      const h = sizes[st.front][1];
+      const big = s.qr && st.front === 'tall' ? 1.25 : 1;
+      dev.group.scale.setScalar(size * big);
+      dev.group.position.set(0, (h * big) / 2 + 0.02, gap * 2 + (big > 1 ? 0.8 : 0));
+      dev.group.rotation.y = s.spin;
+      const others = [st.front === 'tall' ? 'web' : 'mobile', 'api', 'data', 'release'];
+      for (const kind of ['tall', 'wide'])
+        sheets[kind].forEach((sheet, i) => {
+          sheet.group.visible = kind === st.front && st.open > 0.06;
+          if (!sheet.group.visible) return;
+          const key = others[i];
+          const on = s.lit.has(key);
+          sheet.group.position.z = gap * (1 - i);
+          sheet.glass.material.color.set(on ? '#3a3020' : '#1c1b19');
+          sheet.glass.material.opacity = (on ? 0.55 : 0.36) * span(0.06, 0.5, st.open);
+          sheet.drawing.material.opacity = span(0.1, 0.6, st.open);
+          drawSheet(sheet, key, on, s.tools[key] ?? '', ctx.layerNames[key]);
+        });
+    },
+  };
+}
+
+// ---------- 2. The request is a ball: it rolls a track through one gate per layer ----------
+function buildBall(ctx) {
+  const STRIDE = 22;
+  const zT = 1.4;
+  const gates = [-6, -3, 0, 3, 6];
+  const length = STRIDE * ctx.projects.length;
+  const height = (x) => {
+    const u = ((((x + STRIDE / 2) % STRIDE) + STRIDE) % STRIDE) - STRIDE / 2;
+    const bump = (c, w, a) => a * Math.exp(-(((u - c) / w) ** 2));
+    return 0.42 + bump(-4.5, 0.85, 0.6) + bump(1.5, 0.85, 0.5) + bump(9.2, 1.3, 0.85);
+  };
+  const from = -26;
+  const to = length + 26;
+  const pts = [];
+  for (let x = from; x <= to; x += 0.5) pts.push(V(x, height(x), zT));
+  const centre = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.5);
+  const steel = dark('#3a3935', 0.28, 0.85);
+  for (const off of [-0.17, 0.17]) {
+    const rail = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => p.clone().setZ(zT + off)), false, 'catmullrom', 0.5), pts.length * 3, 0.035, 8, false), steel);
+    rail.castShadow = true;
+    ctx.scene.add(rail);
+  }
+  const count = Math.floor((to - from) / 0.7);
+  const ties = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 0.03, 0.5), dark('#242321', 0.5, 0.5), count);
+  const legs = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.02, 0.02, 1, 6), steel, Math.ceil(count / 5));
+  const m4 = new THREE.Matrix4();
+  for (let i = 0; i < count; i++) {
+    const x = from + i * 0.7;
+    const y = height(x);
+    ties.setMatrixAt(i, m4.makeTranslation(x, y - 0.04, zT));
+    if (i % 5 === 0) legs.setMatrixAt(i / 5, m4.makeScale(1, Math.max(0.01, y - 0.06), 1).setPosition(x, (y - 0.06) / 2, zT));
+  }
+  ctx.scene.add(ties, legs);
+  // The trail the ball leaves: the whole track in amber, revealed as far as the ball has rolled.
+  const trailGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => p.clone().setY(p.y + 0.05)), false, 'catmullrom', 0.5), pts.length * 2, 0.016, 6, false);
+  const trail = new THREE.Mesh(trailGeo, glow());
+  const trailCount = trailGeo.index.count;
+  ctx.scene.add(trail);
+
+  // One set of gates and screens. It sinks into the floor between projects and rises at the next.
+  const clip = new THREE.Plane(V(0, 1, 0), 0);
+  const set = new THREE.Group();
+  ctx.scene.add(set);
+  const gate = ORDER.map((k, i) => {
+    const g = new THREE.Group();
+    const frame = dark('#171615', 0.5, 0.3, { clippingPlanes: [clip] });
+    for (const z of [-1.05, 1.05]) {
+      const post = box(0.09, 1.9, 0.09, frame, 0.01);
+      post.position.set(0, 0.95, z);
+      g.add(post);
+    }
+    const lintel = box(0.1, 0.56, 2.28, frame, 0.012);
+    lintel.position.y = 2.12;
+    const label = sign(2.16, 0.46, 300, { clippingPlanes: [clip] });
+    label.rotation.y = -Math.PI / 2;
+    label.position.set(-0.056, 2.12, 0);
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.035, 2.1), glow(AMBER, { transparent: true, opacity: 0, clippingPlanes: [clip] }));
+    strip.position.y = 1.81;
+    g.add(lintel, label, strip);
+    g.position.set(gates[i], 0, zT);
+    set.add(g);
+    return { key: k, frame, label, strip, n: two(i + 1), name: ctx.layerNames[k].toUpperCase() };
+  });
+  const gateLamp = new THREE.PointLight(AMBER, 0, 4, 1.5);
+  set.add(gateLamp);
+  const browser = makeDevice(BROWSER, dark('#1d1c1a', 0.45, 0.3, { clippingPlanes: [clip] }), ctx.aniso);
+  const phone = makeDevice(PHONE, dark('#141413', 0.36, 0.6, { clippingPlanes: [clip] }), ctx.aniso);
+  const poleMat = dark('#242321', 0.5, 0.3, { clippingPlanes: [clip] });
+  const mount = (device, x, z, base, scale) => {
+    const g = new THREE.Group();
+    device.group.children[0].castShadow = true;
+    device.group.children[1].material.clippingPlanes = [clip];
+    device.group.scale.setScalar(scale);
+    device.group.position.y = base + (device.spec.h * scale) / 2;
+    device.group.rotation.y = -0.62;
+    const pole = box(0.09, base, 0.09, poleMat, 0.01);
+    pole.position.y = base / 2;
+    g.add(device.group, pole);
+    g.position.set(x, 0, z);
+    set.add(g);
+    return { g, device, on: 1, base, scale };
+  };
+  const mBrowser = mount(browser, 1.0, -2.6, 2.9, 1);
+  const mPhone = mount(phone, 5.3, -1.6, 2.7, 0.84);
+
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.27, 40, 28), new THREE.MeshStandardMaterial({ color: '#ffb300', emissive: AMBER, emissiveIntensity: 0.85, roughness: 0.25, metalness: 0.1 }));
+  ball.castShadow = true;
+  const lamp = new THREE.PointLight(AMBER, 9, 5, 1.5);
+  ctx.scene.add(ball, lamp);
+  // Where the ball is for a given scroll position: gate by gate through the walkthrough, then steadily on.
+  const KEYS = [
+    [0, -8.2],
+    [1, -7.6],
+    [2, gates[0]],
+    [3, gates[2]],
+    [4, gates[3]],
+    [5, gates[3]],
+    [6, gates[4]],
+    [6.5, STRIDE * 0.5],
+  ];
+  const ballX = (T) => {
+    if (T >= 6.5) return Math.min(STRIDE * (T - 6), length + 7);
+    for (let i = 0; i < KEYS.length - 1; i++) if (T <= KEYS[i + 1][0]) return lerp(KEYS[i][1], KEYS[i + 1][1], ease(span(KEYS[i][0], KEYS[i + 1][0], T)));
+    return 0;
+  };
+  const tmp = V(0, 0, 0);
+
+  return {
+    stride: STRIDE,
+    names: null,
+    railZ: null,
+    poses: {
+      hero: { dir: [-0.6, 0.24, 0.77], dist: 31, aim: [-1.0, 5.3, 0] },
+      demo: { dir: [-0.66, 0.2, 0.72], dist: 27.5, aim: [-2.5, 2.4, 0] },
+      close: { dir: [-0.66, 0.2, 0.72], dist: 25.5, aim: [-2.2, 2.2, 0] },
+      ride: { dir: [-0.66, 0.2, 0.72], dist: 27.5, aim: [-2.5, 2.4, 0] },
+      rideB: { dir: [-0.58, 0.22, 0.78], dist: 28, aim: [-2.6, 2.4, 0] },
+      outro: { dir: [-0.5, 0.26, 0.82], dist: 28, aim: [-3.8, 2.6, 0] },
+    },
+    showQR: () => false,
+    // The answer coming back to the phone, during the fourth step of the walkthrough.
+    signal(s) {
+      if (s.T <= 4.02 || s.T >= 4.98 || s.ride.station !== 0) return null;
+      const k = ease(span(4.05, 4.9, s.T));
+      return tmp.set(lerp(gates[3], 5.3, k), lerp(2.2, 4.0, k), lerp(zT, -1.4, k));
+    },
+    update(s) {
+      const x = ballX(s.T);
+      const y = height(x) + 0.3;
+      ball.position.set(x, y, zT);
+      ball.rotation.z = -x / 0.27;
+      lamp.position.set(x, y + 0.2, zT + 0.4);
+      trailGeo.setDrawRange(0, Math.floor((trailCount * span(from, to, x)) / 6) * 6);
+      // The set belongs to the nearest project; it is under the floor exactly when that changes.
+      const station = s.ride.station * STRIDE;
+      const lift = s.T < 6 ? 1 : 1 - ease(span(0.3, 0.47, Math.abs(x - station) / STRIDE));
+      set.position.set(station, -(1 - lift) * 6.2, 0);
+      set.visible = lift > 0.001;
+      let near = null;
+      for (const g of gate) {
+        const on = s.lit.has(g.key);
+        g.label.userData.draw(`${on}`, (c, W, H) => drawLayerLabel(c, W, H, g.n, g.name, on, 58));
+        g.frame.color.lerp(new THREE.Color(on ? '#2b2a27' : '#171615'), 1 - Math.exp(-6 * s.rate * s.dt));
+        g.strip.material.opacity = damp(g.strip.material.opacity, on ? 1 : 0, 7 * s.rate, s.dt);
+        const gx = station + gates[ORDER.indexOf(g.key)];
+        if (on && (near === null || Math.abs(gx - x) < Math.abs(near - x))) near = gx;
+      }
+      gateLamp.intensity = near === null ? 0 : 3 * (1 - span(0, 2.2, Math.abs(near - x)));
+      if (near !== null) gateLamp.position.set(near - station, 1.5, zT);
+      ctx.syncScreens(s, phone, browser);
+      for (const m of [mPhone, mBrowser]) {
+        const shown = m === mPhone ? s.showPhone : s.showBrowser;
+        m.on = damp(m.on, shown ? 1 : 0, 5 * s.rate, s.dt);
+        m.g.position.y = -(1 - m.on) * 6.2;
+        const big = m === mPhone && s.qr ? 1.5 : 1;
+        m.device.group.scale.setScalar(damp(m.device.group.scale.x, m.scale * big, 5 * s.rate, s.dt));
+        m.device.group.rotation.y = damp(m.device.group.rotation.y, big > 1 ? -0.74 : -0.62, 5 * s.rate, s.dt);
+      }
+    },
+  };
+}
+
+// ---------- 3. Ticket printer: one long tape, a ticket per project ----------
+function drawTicket(c, p, n, total, image) {
+  const TW = 1500;
+  const TH = 600;
+  c.fillStyle = PAPER;
+  c.fillRect(0, 0, TW, TH);
+  c.strokeStyle = '#0c0c0b';
+  c.lineWidth = 3;
+  c.setLineDash([10, 12]);
+  stroke(c, 2, 0, 2, TH);
+  stroke(c, 230, 40, 230, TH - 40);
+  c.setLineDash([]);
+  c.fillStyle = '#0c0c0b';
+  c.textBaseline = 'alphabetic';
+  display(c, 120);
+  c.fillText(two(n), 48, 170);
+  mono(c, 20);
+  c.fillText('PROJECT', 50, 215);
+  c.fillText(`OF ${two(total)}`, 50, 243);
+  for (let b = 0, bx = 50; bx < 200; b++) {
+    const w = [3, 6, 2, 8, 4, 2, 5, 3][b % 8];
+    c.fillRect(bx, 420, w, 130);
+    bx += w + [4, 3, 6, 2, 5][b % 5];
+  }
+  const mx = 280;
+  mono(c, 20);
+  c.fillStyle = '#6e6d68';
+  c.fillText(`${p.kind} — ${p.where}`.toUpperCase().slice(0, 62), mx, 78);
+  c.fillStyle = '#0c0c0b';
+  display(c, p.name.length > 14 ? 92 : 128);
+  c.fillText(p.name, mx - 6, 205);
+  mono(c, 20);
+  c.fillStyle = '#6e6d68';
+  c.fillText('BUILT BY JISHAD PUKKUNNUMMAL', mx, 272);
+  let lx = mx;
+  mono(c, 26);
+  for (const k of ORDER) {
+    const t = { mobile: 'MOBILE APP', web: 'WEBSITE', api: 'API', data: 'DATABASE', release: 'RELEASE' }[k];
+    const w = c.measureText(t).width;
+    if (p.layers.includes(k)) {
+      c.fillStyle = AMBER;
+      c.fillRect(lx - 8, 296, w + 16, 40);
+      c.fillStyle = '#0c0c0b';
+      c.fillText(t, lx, 326);
+    } else {
+      c.fillStyle = '#a3a29c';
+      c.fillText(t, lx, 326);
+      c.fillRect(lx, 316, w, 2);
+    }
+    lx += w + 34;
+  }
+  mono(c, 20);
+  c.fillStyle = '#0c0c0b';
+  p.facts.slice(0, 3).forEach((f, j) => c.fillText(`${two(j + 1)}  ${f.toUpperCase()}`, mx, 410 + j * 34));
+  const ix = TW - 470;
+  c.fillRect(ix - 3, 57, 296, 172);
+  if (image) cover(c, image, ix, 60, 290, 166);
+  const link = p.links[0];
+  mono(c, 18);
+  if (link) {
+    const cells = qrCells(link.href);
+    const cell = Math.floor(230 / cells.length);
+    const qx = TW - 170 - (cell * cells.length) / 2;
+    cells.forEach((row, r) => row.forEach((on, k) => on && c.fillRect(qx + k * cell, 300 + r * cell, cell, cell)));
+    c.fillText('SCAN TO OPEN', qx, 300 + cell * cells.length + 30);
+    c.fillStyle = '#6e6d68';
+    c.fillText(link.label.toUpperCase().slice(0, 26), ix, 262);
+  } else {
+    c.fillStyle = '#6e6d68';
+    c.fillText('INTERNAL PLATFORM', ix, 262);
+  }
+}
+function drawReceipt(c, p, images) {
+  const TW = 1500;
+  const TH = 600;
+  c.fillStyle = PAPER;
+  c.fillRect(0, 0, TW, TH);
+  c.strokeStyle = '#0c0c0b';
+  c.lineWidth = 3;
+  c.setLineDash([10, 12]);
+  stroke(c, 2, 0, 2, TH);
+  c.setLineDash([]);
+  c.textBaseline = 'alphabetic';
+  c.fillStyle = '#6e6d68';
+  mono(c, 20);
+  c.fillText('ONE REQUEST, END TO END — NSS FAROOK COLLEGE APP', 40, 70);
+  const steps = [
+    ['01', 'MOBILE APP', 'An officer records', 'attendance', 'FLUTTER'],
+    ['02', 'API', 'Login token and', 'role checked', 'DJANGO REST, JWT'],
+    ['03', 'DATABASE', 'Hours saved to', 'the volunteer', 'POSTGRESQL'],
+    ['04', 'MOBILE APP', 'History shows', 'the new hours', 'FLUTTER'],
+    ['05', 'RELEASE', 'All of it runs', 'on my server', 'VPS'],
+  ];
+  steps.forEach(([n, layer, a, b, tool], i) => {
+    const x = 40 + i * 290;
+    c.fillStyle = '#0c0c0b';
+    display(c, 96);
+    c.fillText(n, x, 190);
+    c.fillStyle = AMBER;
+    mono(c, 24);
+    const w = c.measureText(layer).width;
+    c.fillRect(x - 6, 220, w + 12, 36);
+    c.fillStyle = '#0c0c0b';
+    c.fillText(layer, x, 247);
+    display(c, 34, 500);
+    c.fillText(a, x, 320);
+    c.fillText(b, x, 358);
+    mono(c, 18);
+    c.fillStyle = '#6e6d68';
+    c.fillText(tool, x, 400);
+    if (i < 4) {
+      c.strokeStyle = '#0c0c0b';
+      c.lineWidth = 3;
+      arrow(c, x + 200, 160, x + 262, 160, 14);
+    }
+    const img = i === 0 ? images[0] : i === 3 ? images[1] : null;
+    if (img) {
+      c.fillStyle = '#0c0c0b';
+      c.fillRect(x - 2, 428, 84, 144);
+      cover(c, img, x, 430, 80, 140);
+    }
+  });
+}
+function buildPrinter(ctx) {
+  const W = 6.2;
+  const H = 2.6;
+  const wave = (x) => Math.sin(x * 0.36) * 0.5;
+  const clip = new THREE.Plane(V(-1, 0, 0), 0);
+  const total = ctx.projects.length;
+  const strip = (x0, draw) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1240;
+    canvas.height = 496;
+    const c = canvas.getContext('2d');
+    c.scale(1240 / 1500, 496 / 600);
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 8;
+    const geo = new THREE.PlaneGeometry(W, H, 40, 1);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = x0 + pos.getX(i) + W / 2;
+      pos.setXYZ(i, x, pos.getY(i) + H / 2 + 0.34, wave(x));
+    }
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: 0.34, roughness: 0.92, side: THREE.DoubleSide, clippingPlanes: [clip] }));
+    mesh.castShadow = true;
+    ctx.scene.add(mesh);
+    const paint = (...args) => {
+      draw(c, ...args);
+      map.needsUpdate = true;
+    };
+    return paint;
+  };
+  // Blank paper, a header, the request's receipt, then a ticket for each project.
+  for (const k of [4, 3]) strip(-k * W, (c) => (c.fillStyle = PAPER) && c.fillRect(0, 0, 1500, 600))();
+  strip(-2 * W, (c) => {
+    c.fillStyle = PAPER;
+    c.fillRect(0, 0, 1500, 600);
+    c.fillStyle = '#0c0c0b';
+    c.textBaseline = 'alphabetic';
+    display(c, 150);
+    c.fillText('Print log', 60, 300);
+    mono(c, 26);
+    c.fillStyle = '#6e6d68';
+    c.fillText('EVERY PROJECT IS A TICKET. SCROLL TO PRINT.', 66, 370);
+    c.fillText('JISHAD PUKKUNNUMMAL — FULL-STACK SOFTWARE ENGINEER', 66, 410);
+  })();
+  const receipt = strip(-W, drawReceipt);
+  receipt(ctx.demo, []);
+  Promise.all([ctx.want(ctx.demo.demo.record), ctx.want(ctx.demo.demo.history)]).then((imgs) => receipt(ctx.demo, imgs));
+  ctx.projects.forEach((p, i) => {
+    const paint = strip(i * W, drawTicket);
+    paint(p, i + 1, total, null);
+    ctx.want(p.screen ?? p.phoneScreen).then((img) => img && paint(p, i + 1, total, img));
+  });
+
+  const printer = new THREE.Group();
+  const shell = box(2.3, 3.7, 2.3, dark('#1f1e1c', 0.55, 0.2), 0.08);
+  shell.position.y = 1.85;
+  const slot = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 2.9), new THREE.MeshBasicMaterial({ color: '#050505' }));
+  slot.position.set(-1.151, 1.72, 0);
+  slot.rotation.y = -Math.PI / 2;
+  const lip = box(0.1, 3.0, 0.5, dark('#2b2a27', 0.4, 0.5), 0.02);
+  lip.position.set(-1.18, 1.72, 0.32);
+  const led = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.05, 0.02), glow(AMBER, { transparent: true }));
+  led.position.set(0.55, 3.25, 1.16);
+  const plate = sign(1.6, 0.34);
+  plate.position.set(-0.25, 2.85, 1.16);
+  printer.add(shell, slot, lip, led, plate);
+  printer.position.x = 1.15;
+  ctx.rig.add(printer);
+
+  return {
+    stride: W,
+    names: null,
+    namesInScene: true,
+    railZ: 1.7,
+    railDot: 0,
+    poses: {
+      hero: { dir: [-0.16, 0.12, 0.98], dist: 28, aim: [-4.6, 4.7, 0] },
+      demo: { dir: [-0.12, 0.11, 0.99], dist: 25, aim: [-4.4, 3.75, 0] },
+      close: { dir: [-0.06, 0.1, 0.99], dist: 22.5, aim: [-3.6, 3.5, 0] },
+      ride: { dir: [-0.16, 0.11, 0.98], dist: 25.5, aim: [-5.1, 3.75, 0] },
+      rideB: { dir: [-0.08, 0.12, 0.99], dist: 25.5, aim: [-4.9, 3.75, 0] },
+      outro: { dir: [-0.05, 0.16, 0.985], dist: 26, aim: [-6.4, 3.75, 0] },
+    },
+    showQR: () => false,
+    // The slot sits before the receipt in the opening, prints it through the walkthrough, then a ticket per stop.
+    rideX: (T, ride) => (T >= 6 ? ride.x : T < 1 ? lerp(-W - 1.7, -W, ease(T)) : T < 2 ? -W * (1 - 0.22 * ease(T - 1)) : -W * (0.78 - 0.195 * (T - 2))),
+    update(s) {
+      const x = s.ride.x;
+      clip.constant = x;
+      ctx.rig.position.z = wave(x);
+      ctx.rig.rotation.y = -Math.atan(0.18 * Math.cos(x * 0.36));
+      const printing = Math.abs(x - (s.lastX ?? x)) > 0.0005;
+      led.material.opacity = printing ? 0.55 + 0.45 * Math.sin(performance.now() / 70) : 1;
+      const label = s.what.kind === 'project' ? `PRINTING ${two(s.ride.station)} / ${two(total)}` : s.inHero ? 'READY' : 'REQUEST LOG';
+      plate.userData.draw(label, (c, Wd, Hd) => {
+        mono(c, 40);
+        c.textBaseline = 'middle';
+        c.fillStyle = '#a3a29c';
+        c.fillText(label, 12, Hd / 2 + 4);
+      });
+    },
+  };
+}
+
+// ---------- 5. Gallery corridor: every project hangs in a row, and the camera walks past ----------
+function buildGallery(ctx) {
+  const STRIDE = 10.5;
+  const K = 1.15;
+  const wire = dark('#3a3935', 0.4, 0.6);
+  const hang = (device, x, y, scale) => {
+    device.group.children[0].castShadow = true;
+    device.group.scale.setScalar(scale);
+    device.group.position.set(x, y, -0.6);
+    ctx.scene.add(device.group);
+    const top = y + (device.spec.h * scale) / 2;
+    for (const dx of [-0.36, 0.36]) {
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 12, 6), wire);
+      w.position.set(x + dx * device.spec.w * scale, top + 6, -0.6);
+      ctx.scene.add(w);
+    }
+    const mirror = new THREE.Mesh(
+      new THREE.PlaneGeometry((device.spec.w - 0.12) * scale, (device.spec.h - 0.12) * scale),
+      new THREE.MeshBasicMaterial({ map: device.texture, transparent: true, opacity: 0.1, toneMapped: false, depthWrite: false }),
+    );
+    mirror.scale.y = -1;
+    mirror.position.set(x, -y, -0.6);
+    mirror.renderOrder = 1;
+    ctx.scene.add(mirror);
+    return mirror;
+  };
+  const panels = ctx.projects.map((p, i) => {
+    const x = STRIDE * (i + 1) + 1.3;
+    const tall = !p.screen && p.phoneScreen;
+    const device = makeDevice(tall ? PHONE : { ...BROWSER, px: [1050, 660] }, dark('#151413', 0.5, 0.3), ctx.aniso);
+    const scale = tall ? 1.12 : K;
+    const y = tall ? 3.1 : 2.95;
+    const mirror = hang(device, x, y, scale);
+    if (tall) ctx.want(p.phoneScreen).then((img) => paintPhone(device, img, p.phoneHasStatusBar));
+    else {
+      paintBrowser(device, p, null, false);
+      ctx.want(p.screen).then((img) => img && paintBrowser(device, p, img, false));
+    }
+    const strip = sign(5.0, 0.4);
+    strip.position.set(x, 1.0, -0.58);
+    ctx.scene.add(strip);
+    return { p, x, device, mirror, strip, lit: '' };
+  });
+  // The first room is the request: a phone and three cards, lit one by one.
+  const spots = { mobile: -3.6, api: -1.0, data: 1.2, release: 3.4 };
+  const demoPhone = makeDevice(PHONE, dark('#141413', 0.36, 0.6), ctx.aniso);
+  const demoMirror = hang(demoPhone, spots.mobile, 3.0, 1.05);
+  const cards = ['api', 'data', 'release'].map((k) => {
+    const g = new THREE.Group();
+    const w = 1.9;
+    const h = 3.1;
+    const glass = new THREE.Mesh(new THREE.ShapeGeometry(roundedRect(w, h, 0.12), 12), new THREE.MeshPhysicalMaterial({ color: '#1c1b19', roughness: 0.2, transparent: true, opacity: 0.6, side: THREE.DoubleSide }));
+    const drawing = sign(w, h, 220);
+    drawing.position.z = 0.004;
+    g.add(glass, drawing);
+    g.position.set(spots[k], 3.0, -0.6);
+    ctx.scene.add(g);
+    for (const dx of [-0.6, 0.6]) {
+      const wr = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 12, 6), wire);
+      wr.position.set(spots[k] + dx, 3.0 + h / 2 + 6, -0.6);
+      ctx.scene.add(wr);
+    }
+    return { key: k, glass, drawing };
+  });
+  const lamp = new THREE.PointLight('#f1ead8', 8, 9, 1.6);
+  ctx.scene.add(lamp);
+  const railZ = 1.7;
+  const floorAt = (x) => V(x, 0.03, railZ);
+
+  return {
+    stride: STRIDE,
+    names: { offset: -5.7, width: 4.4, z: 0.6 },
+    railZ,
+    railDot: 1.3,
+    railStart: spots.mobile,
+    path: { parent: ctx.scene, points: [floorAt(spots.mobile), floorAt(spots.api), floorAt(spots.data), floorAt(spots.release)], at: { api: 1, data: 2 }, flat: true },
+    poses: {
+      hero: { dir: [-0.3, 0.12, 0.95], dist: 26.5, aim: [-0.2, 4.4, 0] },
+      demo: { dir: [-0.2, 0.1, 0.97], dist: 21.5, aim: [-1.9, 2.35, 0] },
+      close: { dir: [-0.12, 0.1, 0.99], dist: 19, aim: [-1.6, 2.4, 0] },
+      ride: { dir: [-0.34, 0.1, 0.93], dist: 21, aim: [1.0, 2.25, 0] },
+      rideB: { dir: [-0.24, 0.11, 0.96], dist: 21.5, aim: [0.9, 2.25, 0] },
+      outro: { dir: [-0.3, 0.12, 0.95], dist: 21.5, aim: [1.0, 2.3, 0] },
+    },
+    showQR: () => false,
+    update(s) {
+      const x = s.ride.x;
+      for (const panel of panels) {
+        const near = 1 - ease(span(0.22, 0.8, Math.abs(x + 1.3 - panel.x) / STRIDE));
+        const b = lerp(0.26, 1, near);
+        panel.device.group.children[1].material.color.setScalar(b);
+        panel.mirror.material.opacity = 0.04 + near * 0.1;
+        const here = near > 0.55;
+        panel.strip.userData.draw(`${here}`, (c, W, H) => {
+          c.textBaseline = 'middle';
+          mono(c, 46);
+          let lx = 8;
+          for (const k of ORDER) {
+            const t = ctx.layerNames[k].toUpperCase();
+            const on = panel.p.layers.includes(k);
+            c.fillStyle = on ? (here ? AMBER : '#8a6a1c') : '#6b6a65';
+            c.fillText(t, lx, H / 2 + 4);
+            if (!on) c.fillRect(lx, H / 2 + 2, c.measureText(t).width, 3);
+            lx += c.measureText(t).width + 36;
+          }
+        });
+      }
+      // The request's own room.
+      const room = s.ride.station === 0;
+      const onPhone = s.inHero || s.lit.has('mobile');
+      demoPhone.group.children[1].material.color.setScalar(room ? (onPhone ? 1 : 0.5) : 0.26);
+      demoMirror.material.opacity = room ? 0.12 : 0.04;
+      ctx.syncDemoPhone(s, demoPhone);
+      for (const card of cards) {
+        const on = (s.inHero || s.lit.has(card.key)) && room;
+        card.glass.material.color.set(on ? '#3a3020' : '#1c1b19');
+        card.drawing.userData.draw(`${on}`, (c, W, H) => {
+          c.strokeStyle = on ? AMBER : '#6b6a65';
+          c.lineWidth = 4;
+          c.beginPath();
+          c.roundRect(3, 3, W - 6, H - 6, 22);
+          c.stroke();
+          c.save();
+          c.scale(W / 430, W / 430);
+          c.translate(0, -40);
+          c.lineWidth = 6;
+          c.lineCap = 'round';
+          ART[card.key](c);
+          c.restore();
+          mono(c, 26);
+          c.textBaseline = 'alphabetic';
+          c.fillStyle = on ? AMBER : DIM;
+          c.fillText(`(${two(ORDER.indexOf(card.key) + 1)})`, 30, H - 86);
+          c.fillStyle = on ? PAPER : DIM;
+          c.fillText(ctx.layerNames[card.key].toUpperCase(), 30, H - 52);
+          if (on && ctx.demo.stack?.[card.key]) {
+            mono(c, 17);
+            c.fillStyle = '#a3a29c';
+            c.fillText(ctx.demo.stack[card.key].toUpperCase().slice(0, 24), 30, H - 26);
+          }
+        });
+      }
+      lamp.position.set(s.dotX ?? x + 1.3, 1.7, 1.5);
+      lamp.color.copy(s.tint);
+    },
+  };
+}
+
+const BUILD = { devices: buildDevices, ball: buildBall, printer: buildPrinter, phone: buildPhone, gallery: buildGallery };
+
+// =====================================================================================
+// The engine
+// =====================================================================================
+export function createScene(canvas, { kind = 'devices', layerNames, projects, demo, hero, timeline }) {
   const { firstStop, outroAt } = timeline;
   const stops = projects.length;
-  const camera = new THREE.PerspectiveCamera(22, 1, 1, 120);
+  const camera = new THREE.PerspectiveCamera(22, 1, 1, 160);
   const view = { w: 1, h: 1, wide: true };
   const stage = createStage(canvas, {
     onResize(w, h) {
@@ -323,23 +1098,85 @@ export function createScene(canvas, { layerNames, projects, demo, hero, timeline
 
   const scene = new THREE.Scene();
   const hemi = new THREE.HemisphereLight('#fff4e6', '#0c0c0b', 0.32);
-  // The key light is a studio spot that travels with the stack, so the floor falls away into the dark.
-  const key = new THREE.SpotLight('#ffddb5', 700, 60, 0.6, 0.95, 2);
+  // The key light is a studio spot that travels with the centrepiece, so the floor falls away into the dark.
+  const key = new THREE.SpotLight('#ffddb5', 700, 70, 0.6, 0.95, 2);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
   key.shadow.radius = 5;
   key.shadow.bias = -0.0015;
   key.shadow.normalBias = 0.04;
   key.shadow.camera.near = 4;
-  key.shadow.camera.far = 40;
+  key.shadow.camera.far = 44;
   const fill = new THREE.DirectionalLight('#dfe8ff', 0.45);
   const back = new THREE.DirectionalLight('#ffe6c4', 0.7);
   scene.add(hemi, key, key.target, fill, fill.target, back, back.target);
 
+  const images = new Map();
+  const want = (src) => {
+    if (!src) return Promise.resolve(null);
+    if (!images.has(src)) images.set(src, loadImage(src));
+    return images.get(src);
+  };
+  const live = { T: 0, target: 0, ptrX: 0, ptrY: 0, screens: '', demoScreen: '', qr: null, sunSide: -0.4, lastX: 0, hidden: new Set() };
+  let paintToken = 0;
+  let onDrawn = null;
+
+  const rig = new THREE.Group();
+  scene.add(rig);
+  const ctx = {
+    scene,
+    rig,
+    projects,
+    demo,
+    hero,
+    layerNames,
+    want,
+    aniso: renderer.capabilities.getMaxAnisotropy(),
+    // Paints a phone and a browser with whatever the current moment calls for, once per change.
+    syncScreens(s, phone, browser) {
+      const what = s.what;
+      const keyNow = live.qr ? `qr:${live.qr.caption}` : what.kind === 'project' ? what.project.id : `${what.kind}:${what.history ?? ''}`;
+      if (keyNow === live.screens) return;
+      live.screens = keyNow;
+      const token = ++paintToken;
+      (async () => {
+        if (live.qr) paintQR(phone, live.qr.modules, live.qr.caption);
+        else if (what.kind === 'hero') {
+          const [a, b] = await Promise.all([want(hero.phone.phoneScreen), want(hero.browser.screen)]);
+          if (token !== paintToken) return;
+          paintPhone(phone, a, hero.phone.phoneHasStatusBar);
+          paintBrowser(browser, hero.browser, b);
+        } else if (what.kind === 'demo') {
+          const img = await want(what.history ? demo.demo.history : demo.demo.record);
+          if (token !== paintToken) return;
+          paintPhone(phone, img, false);
+        } else {
+          const p = what.project;
+          const [a, b] = await Promise.all([want(p.phoneScreen), want(p.screen)]);
+          if (token !== paintToken) return;
+          paintPhone(phone, a, p.phoneHasStatusBar);
+          paintBrowser(browser, p, b);
+        }
+        onDrawn?.();
+      })();
+    },
+    // The gallery's first room keeps one phone for the request, whatever project is in view.
+    syncDemoPhone(s, phone) {
+      const k = s.T >= 4.55 ? 'history' : 'record';
+      if (k === live.demoScreen) return;
+      live.demoScreen = k;
+      want(demo.demo[k]).then((img) => {
+        paintPhone(phone, img, false);
+        onDrawn?.();
+      });
+    },
+  };
+  const R = BUILD[kind](ctx);
+  const STRIDE = R.stride ?? 15;
+
   // ---------- Floor, rail and project names ----------
-  const length = STRIDE * stops + 90;
   const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(length, 40),
+    new THREE.PlaneGeometry(STRIDE * stops + 140, 44),
     new THREE.MeshStandardMaterial({
       color: '#161514',
       roughness: 0.78,
@@ -356,95 +1193,49 @@ export function createScene(canvas, { layerNames, projects, demo, hero, timeline
   floor.renderOrder = 2;
   scene.add(floor);
 
-  const railStart = RAIL_X;
-  const railLength = STRIDE * stops;
-  const railDim = new THREE.Mesh(new THREE.BoxGeometry(1, 0.012, 0.03), new THREE.MeshBasicMaterial({ color: AMBER, transparent: true, opacity: 0.2, toneMapped: false }));
-  railDim.scale.x = railLength;
-  railDim.position.set(railStart + railLength / 2, 0.012, RAIL_Z);
-  const railLit = new THREE.Mesh(new THREE.BoxGeometry(1, 0.016, 0.045), new THREE.MeshBasicMaterial({ color: AMBER, toneMapped: false }));
-  railLit.position.set(railStart, 0.014, RAIL_Z);
-  scene.add(railDim, railLit);
-  // Ticks beside the rail, so the floor reads as moving.
-  const tickCount = Math.floor((railLength + 30) / 1.5);
-  const ticks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.02, 0.008, 0.2), new THREE.MeshBasicMaterial({ color: '#55544f', toneMapped: false }), tickCount);
-  const m4 = new THREE.Matrix4();
-  for (let i = 0; i < tickCount; i++) {
-    m4.makeTranslation(railStart - 15 + i * 1.5, 0.008, RAIL_Z + 0.32);
-    ticks.setMatrixAt(i, m4);
+  const hasRail = R.railZ != null;
+  const railDot = R.railDot ?? (R.path ? R.path.points[R.path.points.length - 1].x : 0);
+  const railStart = R.railStart ?? railDot;
+  let railLit = null;
+  if (hasRail) {
+    const dim = new THREE.Mesh(new THREE.BoxGeometry(STRIDE * stops + 80, 0.012, 0.03), glow(AMBER, { transparent: true, opacity: 0.2 }));
+    dim.position.set((STRIDE * stops) / 2, 0.012, R.railZ);
+    railLit = new THREE.Mesh(new THREE.BoxGeometry(1, 0.016, 0.045), glow());
+    scene.add(dim, railLit);
+    const n = Math.floor((STRIDE * stops + 60) / 1.5);
+    const ticks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.02, 0.008, 0.2), new THREE.MeshBasicMaterial({ color: '#55544f', toneMapped: false }), n);
+    const m4 = new THREE.Matrix4();
+    for (let i = 0; i < n; i++) ticks.setMatrixAt(i, m4.makeTranslation(-30 + i * 1.5, 0.008, R.railZ + 0.32));
+    scene.add(ticks);
   }
-  scene.add(ticks);
-  // A marker on the rail at each project.
-  const nodes = projects.map((_, i) => {
-    const node = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.02, 0.16), new THREE.MeshBasicMaterial({ color: '#55544f', toneMapped: false }));
-    node.position.set(railStart + STRIDE * (i + 1), 0.016, RAIL_Z);
-    scene.add(node);
-    return node;
-  });
+  const names = R.names
+    ? projects.map((p, i) => {
+        const name = makeName(p.mark ?? p.name, R.names.width);
+        name.station = STRIDE * (i + 1);
+        name.group.position.set(name.station + R.names.offset, 0, R.names.z);
+        scene.add(name.group);
+        return name;
+      })
+    : [];
 
-  const names = projects.map((p, i) => {
-    const name = makeName(p.mark ?? p.name);
-    name.station = STRIDE * (i + 1);
-    name.group.position.set(name.station - 9.6, 0, -3.1);
-    scene.add(name.group);
-    return name;
-  });
-
-  // ---------- The rig: stack, devices and the signal inside it ----------
-  const rig = new THREE.Group();
-  scene.add(rig);
-  const tiers = TIERS.map((spec) => makeTier(spec, layerNames[spec.key]));
-  const tier = Object.fromEntries(tiers.map((t) => [t.key, t]));
-  for (const t of tiers) rig.add(t.group);
-
-  // Devices stand on the top tier and sink into it when their layer is not part of the project.
-  const sink = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-  const phoneBody = new THREE.MeshStandardMaterial({ color: '#141413', roughness: 0.38, metalness: 0.55, clippingPlanes: [sink] });
-  const browserBody = new THREE.MeshStandardMaterial({ color: '#1d1c1a', roughness: 0.45, metalness: 0.3, clippingPlanes: [sink] });
-  const maxAniso = renderer.capabilities.getMaxAnisotropy();
-  const phone = makeDevice(PHONE, phoneBody, maxAniso);
-  const browser = makeDevice(BROWSER, browserBody, maxAniso);
-  for (const d of [phone, browser]) {
-    d.group.children[0].castShadow = true;
-    d.group.children[1].material.clippingPlanes = [sink];
-    rig.add(d.group);
-    d.lift = 1;
-    d.grow = 1;
+  // The request's path through the centrepiece, and the trail it leaves.
+  let path = null;
+  let trail = null;
+  let AT = null;
+  if (R.path) {
+    path = new THREE.CurvePath();
+    const pts = R.path.points;
+    for (let i = 0; i < pts.length - 1; i++) path.add(new THREE.LineCurve3(pts[i], pts[i + 1]));
+    const lengths = path.getCurveLengths();
+    const total = lengths[lengths.length - 1];
+    AT = { phone: 0, api: lengths[R.path.at.api - 1] / total, data: lengths[R.path.at.data - 1] / total, end: 1 };
+    const geo = new THREE.TubeGeometry(path, 220, 0.024, 8, false);
+    trail = new THREE.Mesh(geo, glow());
+    trail.userData.count = geo.index.count;
+    geo.setDrawRange(0, 0);
+    R.path.parent.add(trail);
   }
-  phone.half = (PHONE.h * PHONE_SCALE) / 2 + 0.02;
-  phone.home = { x: 1.9, z: 0.2, ry: -0.3, turn: 1 };
-  browser.half = BROWSER.h / 2 + 0.02;
-  browser.home = { x: -1.375, z: -0.35, ry: -0.16, turn: -1 };
-  browser.group.rotation.x = -0.05;
-
-  // Each screen throws a little of its project's colour onto the stack.
-  const phoneGlow = new THREE.PointLight('#ffffff', 0, 7, 1.6);
-  const browserGlow = new THREE.PointLight('#ffffff', 0, 9, 1.6);
-  rig.add(phoneGlow, browserGlow);
-
-  // The signal's path through the open stack: phone, down the rail to the API, the database, then the floor.
-  const zf = FRONT + 0.05;
-  const top = topY(GAP_OPEN);
-  const points = [
-    new THREE.Vector3(2.08, top + 0.72, 0.4),
-    new THREE.Vector3(RAIL_X, top - 0.06, zf),
-    new THREE.Vector3(RAIL_X, rowY(1, GAP_OPEN), zf),
-    new THREE.Vector3(RAIL_X, rowY(2, GAP_OPEN), zf),
-    new THREE.Vector3(RAIL_X, 0.12, zf),
-    new THREE.Vector3(RAIL_X, 0.03, RAIL_Z),
-  ];
-  const path = new THREE.CurvePath();
-  for (let i = 0; i < points.length - 1; i++) path.add(new THREE.LineCurve3(points[i], points[i + 1]));
-  const lengths = path.getCurveLengths();
-  const total = lengths[lengths.length - 1];
-  const AT = { phone: 0, api: lengths[1] / total, data: lengths[2] / total, floor: 1 };
-  const trailGeo = new THREE.TubeGeometry(path, 200, 0.024, 8, false);
-  const trailCount = trailGeo.index.count;
-  const trail = new THREE.Mesh(trailGeo, new THREE.MeshBasicMaterial({ color: AMBER, toneMapped: false }));
-  trailGeo.setDrawRange(0, 0);
-  rig.add(trail);
-
-  // The signal itself lives in the world: it leaves the stack and runs along the floor rail.
-  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.07, 20, 14), new THREE.MeshBasicMaterial({ color: '#fff3cf', toneMapped: false }));
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.07, 20, 14), glow('#fff3cf'));
   const halo = new THREE.Sprite(
     new THREE.SpriteMaterial({
       map: gradientTexture([[0, 'rgba(255,236,170,0.95)'], [0.25, 'rgba(255,186,25,0.5)'], [1, 'rgba(255,186,25,0)']]),
@@ -458,25 +1249,25 @@ export function createScene(canvas, { layerNames, projects, demo, hero, timeline
   const signal = new THREE.Group();
   signal.add(dot, halo, signalLight);
   signal.visible = false;
-  signal.renderOrder = 5;
   scene.add(signal);
 
   // ---------- Timeline ----------
   // `T` counts panels: 0 is the opening, then the request walkthrough, then one per project, then the close.
+  const P = R.poses;
   const KEYS = [
-    [0, POSE.hero],
-    [1, POSE.demo],
-    [2, POSE.demo],
-    [3, POSE.close],
-    [4, POSE.close],
-    [5, POSE.demo],
-    [firstStop - 1, POSE.demo],
-    ...projects.map((_, i) => [firstStop + i, i % 2 ? POSE.rideB : POSE.ride]),
-    [outroAt, POSE.outro],
+    [0, P.hero],
+    [1, P.demo],
+    [2, P.demo],
+    [3, P.close],
+    [4, P.close],
+    [5, P.demo],
+    [firstStop - 1, P.demo],
+    ...projects.map((_, i) => [firstStop + i, i % 2 ? P.rideB : P.ride]),
+    [outroAt, P.outro],
   ];
-  const pose = { dir: new THREE.Vector3(), aim: new THREE.Vector3(), dist: 20 };
-  const va = new THREE.Vector3();
-  const vb = new THREE.Vector3();
+  const pose = { dir: V(0, 0, 1), aim: V(0, 0, 0), dist: 20 };
+  const va = V(0, 0, 0);
+  const vb = V(0, 0, 0);
   function poseAt(T) {
     let i = 0;
     while (i < KEYS.length - 2 && T > KEYS[i + 1][0]) i++;
@@ -496,15 +1287,17 @@ export function createScene(canvas, { layerNames, projects, demo, hero, timeline
     return { x: STRIDE * (leg + ease(p)), station: p < 0.5 ? leg : leg + 1, p };
   }
   // The signal's place on its path while the walkthrough is scrubbed.
-  const SIGNAL = [
-    [2, AT.phone],
-    [3, AT.api],
-    [4, AT.data],
-    [5, AT.phone],
-    [6, AT.floor],
-  ];
+  const SIGNAL = AT
+    ? [
+        [2, AT.phone],
+        [3, AT.api],
+        [4, AT.data],
+        [5, AT.phone],
+        [6, AT.end],
+      ]
+    : [];
   function signalAt(T) {
-    if (T <= 2) return 0;
+    if (!AT || T <= 2) return 0;
     for (let i = 0; i < SIGNAL.length - 1; i++) {
       const [t0, a] = SIGNAL[i];
       const [t1, b] = SIGNAL[i + 1];
@@ -514,47 +1307,12 @@ export function createScene(canvas, { layerNames, projects, demo, hero, timeline
   }
   const reachAt = (T) => (T <= 4 ? signalAt(T) : T <= 5 ? AT.data : Math.max(AT.data, signalAt(T)));
 
-  // ---------- State that is not a function of scroll ----------
-  const images = new Map();
-  const want = (src) => {
-    if (!src) return Promise.resolve(null);
-    if (!images.has(src)) images.set(src, loadImage(src));
-    return images.get(src);
-  };
-  const live = { T: 0, target: 0, gap: GAP_SHUT, ptrX: 0, ptrY: 0, screens: '', qr: null, sunSide: -0.4 };
-  let paintToken = 0;
-  let onDrawn = null;
-
-  async function paintScreens(what) {
-    const token = ++paintToken;
-    if (live.qr) {
-      paintQR(phone, live.qr.modules, live.qr.caption);
-    } else if (what.kind === 'hero') {
-      const [a, b] = await Promise.all([want(hero.phone.phoneScreen), want(hero.browser.screen)]);
-      if (token !== paintToken) return;
-      paintPhone(phone, a, hero.phone.phoneHasStatusBar);
-      paintBrowser(browser, hero.browser, b);
-    } else if (what.kind === 'demo') {
-      const img = await want(what.history ? demo.demo.history : demo.demo.record);
-      if (token !== paintToken) return;
-      paintPhone(phone, img, false);
-    } else {
-      const p = what.project;
-      const [a, b] = await Promise.all([want(p.phoneScreen), want(p.screen)]);
-      if (token !== paintToken) return;
-      paintPhone(phone, a, p.phoneHasStatusBar);
-      paintBrowser(browser, p, b);
-    }
-    onDrawn?.();
-  }
-
   // ---------- Sharjah daylight ----------
   // `hour` is local time in the UAE. The studio key warms towards sunset and cools after dark.
   function setHour(hour) {
     const day = clamp((hour - 6.2) / 12.2, 0, 1);
     const up = Math.sin(day * Math.PI);
     const isDay = hour > 6.2 && hour < 18.4;
-    const warm = isDay ? 1 - clamp(up * 1.5, 0, 1) : 0;
     if (isDay) {
       key.color.copy(new THREE.Color('#ffb777').lerp(new THREE.Color('#ffe6c9'), clamp(up * 1.5, 0, 1)));
       key.intensity = 560 + up * 200;
@@ -565,14 +1323,16 @@ export function createScene(canvas, { layerNames, projects, demo, hero, timeline
       fill.color.set('#a9bbff');
     }
     live.sunSide = isDay ? -Math.cos(day * Math.PI) : -0.7;
-    return { isDay, warm };
+    return { isDay, warm: isDay ? 1 - clamp(up * 1.5, 0, 1) : 0 };
   }
   setHour(13);
 
   // ---------- Frame ----------
-  const tmp = new THREE.Vector3();
-  const camDir = new THREE.Vector3();
+  const tmp = V(0, 0, 0);
+  const camDir = V(0, 0, 0);
+  const warmWhite = new THREE.Color('#ffe9cf');
   let slow = 0;
+  let drawn = 0;
   let quality = 0;
   const caps = [2, 1.5, 1.1];
 
@@ -580,15 +1340,23 @@ export function createScene(canvas, { layerNames, projects, demo, hero, timeline
     live.T = still ? live.target : damp(live.T, live.target, 7, dt);
     const T = live.T;
     const ride = rideAt(T);
+    if (R.rideX) {
+      ride.x = R.rideX(T, ride);
+      if (R.linear) {
+        ride.station = clamp(Math.round(ride.x / STRIDE), 0, stops);
+        ride.p = 0;
+      }
+    }
     const travel = ride.p > 0 && ride.p < 1 ? Math.sin(Math.PI * ride.p) : 0;
     const inHero = T < 0.5;
     const closing = T > outroAt - 0.45;
     const project = ride.station > 0 ? projects[ride.station - 1] : null;
+    const rate = still ? 60 : 1;
 
     // What is lit, and with which tools named.
     const lit = new Set();
     let tools = {};
-    if (inHero || closing) for (const t of tiers) lit.add(t.key);
+    if (inHero || closing) for (const k of ORDER) lit.add(k);
     else if (project) {
       for (const k of project.layers) lit.add(k);
       tools = project.stack ?? {};
@@ -599,99 +1367,82 @@ export function createScene(canvas, { layerNames, projects, demo, hero, timeline
       if (T >= 3.55) lit.add('data');
       if (T >= 5.5) lit.add('release');
     }
-    const gapGoal = inHero || closing ? GAP_SHUT : GAP_OPEN;
-    live.gap = damp(live.gap, gapGoal, still ? 200 : 4.2, dt);
-    const rate = still ? 60 : 1;
-    for (const t of tiers) {
-      const was = t.lit;
-      t.lit = lit.has(t.key);
-      t.tool = (t.lit && tools[t.key]) || '';
-      if (t.lit && !was) t.heat = Math.max(t.heat, 0.7);
-      paintTier(t);
-      t.group.position.y = rowY(t.row, live.gap);
-      t.heat = damp(t.heat, 0, 2.4, dt);
-      t.material.color.lerp(t.lit ? BODY_ON : BODY_OFF, 1 - Math.exp(-6 * rate * dt));
-      t.material.emissiveIntensity = t.heat * 0.22;
-      t.edge.material.opacity = damp(t.edge.material.opacity, t.lit ? 1 : 0, 7 * rate, dt);
-    }
-    const deck = topY(live.gap);
-    sink.constant = -deck - 0.002;
-
-    // Screens: decide what they show, and repaint only when that changes.
     const what = inHero ? { kind: 'hero' } : project ? { kind: 'project', project } : { kind: 'demo', history: T >= 4.55 };
-    const screens = live.qr ? `qr:${live.qr.caption}` : what.kind === 'project' ? project.id : `${what.kind}:${what.history ?? ''}`;
-    if (screens !== live.screens) {
-      live.screens = screens;
-      paintScreens(what);
-    }
-    const showPhone = !!live.qr || what.kind !== 'project' || project.device !== 'browser';
-    const showBrowser = what.kind === 'hero' || (what.kind === 'project' && project.device !== 'phone');
-    const tint = what.kind === 'project' ? oklch(0.82, 0.1, project.hue) : new THREE.Color('#ffe9cf');
-    phoneGlow.color.copy(tint);
-    browserGlow.color.copy(tint);
+    const s = {
+      T,
+      dt,
+      rate,
+      still,
+      ride,
+      travel,
+      inHero,
+      closing,
+      lit,
+      tools,
+      what,
+      camera,
+      view,
+      qr: live.qr,
+      lastX: live.lastX,
+      spin: ride.p > 0 && ride.p < 1 ? Math.PI * 2 * ease(ride.p) : 0,
+      showPhone: !!live.qr || what.kind !== 'project' || project.device !== 'browser',
+      showBrowser: what.kind === 'hero' || (what.kind === 'project' && project.device !== 'phone'),
+      tint: what.kind === 'project' ? oklch(0.82, 0.1, project.hue) : warmWhite,
+    };
+    if (!R.fixed) rig.position.x = ride.x;
 
-    // The rig rides the rail. Devices spin once between projects and change screens with their backs turned.
-    rig.position.x = ride.x;
-    const spin = ride.p > 0 && ride.p < 1 ? Math.PI * 2 * ease(ride.p) : 0;
-    for (const d of [phone, browser]) {
-      const shown = d === phone ? showPhone : showBrowser;
-      const big = d === phone && live.qr ? 1.42 : 1;
-      d.grow = damp(d.grow, big, 5 * rate, dt);
-      d.lift = damp(d.lift, shown ? 1 : 0, 5.5 * rate, dt);
-      d.group.scale.setScalar((d === phone ? PHONE_SCALE : 1) * d.grow);
-      const half = d.half * d.grow;
-      d.group.position.set(d.home.x, deck + half - (1 - d.lift) * (half * 2 + 0.3), damp(d.group.position.z, d.home.z + (big > 1 ? 1.5 : 0), 5 * rate, dt));
-      if (big > 1) {
-        const face = Math.atan2(camera.position.x - (rig.position.x + d.home.x), camera.position.z - d.home.z);
-        d.group.rotation.y = damp(d.group.rotation.y, face, 5 * rate, dt);
-      } else {
-        d.group.rotation.y = d.home.ry + spin * d.home.turn + (still ? 0 : live.ptrX * 0.04);
-      }
-      d.group.visible = d.lift > 0.02;
+    // The signal: scrubbed along its path during the walkthrough, then running the floor rail.
+    let shown = false;
+    const custom = R.signal?.(s);
+    if (custom) {
+      signal.position.copy(custom);
+      shown = true;
+    } else if (path && T > 1.55 && T <= 6.02 && !project) {
+      path.getPointAt(clamp(signalAt(T), 0, 1), tmp);
+      R.path.parent.localToWorld(tmp);
+      signal.position.copy(tmp);
+      shown = true;
+    } else if (hasRail && T > (path ? 6 : 0.6) && !closing) {
+      signal.position.set(ride.x + railDot, 0.05, R.railZ);
+      shown = true;
     }
-    phoneGlow.position.set(phone.home.x - 0.3, deck + 1.0, 1.9);
-    phoneGlow.intensity = phone.lift * 3.2;
-    browserGlow.position.set(browser.home.x, deck + 1.3, 2.4);
-    browserGlow.intensity = browser.lift * 4.6;
-
-    // The signal: scrubbed through the stack during the walkthrough, then running the floor rail with the rig.
-    const q = signalAt(T);
-    const showSignal = T > 1.55 && !closing;
-    signal.visible = showSignal;
-    trail.visible = showSignal && !project && T < firstStop - 0.7;
-    if (showSignal) {
-      path.getPointAt(clamp(q, 0, 1), tmp);
-      signal.position.set(rig.position.x + tmp.x, tmp.y, tmp.z);
-      trailGeo.setDrawRange(0, Math.floor((trailCount * reachAt(T)) / 6) * 6);
+    signal.visible = shown;
+    s.dotX = shown ? signal.position.x : null;
+    if (trail) {
+      trail.visible = T > 1.55 && !project && T < firstStop - 0.7;
+      trail.geometry.setDrawRange(0, Math.floor((trail.userData.count * reachAt(T)) / 6) * 6);
+    }
+    if (shown) {
       const beat = 1 + Math.sin(performance.now() / 260) * 0.12;
-      const fade = span(1.55, 2, T);
+      const fade = path ? span(1.55, 2, T) : 1;
       const busy = travel > 0.05 || (T > 2.05 && T < 5.95 && Math.abs(T - Math.round(T)) > 0.06);
       halo.scale.setScalar((busy ? 0.82 : 0.6) * beat * fade);
       dot.scale.setScalar(Math.max(fade, 0.001));
       signalLight.intensity = (busy ? 3 : 1.5) * fade;
-      if (!project && T > 2.05 && T < 6) {
-        const at = q < AT.api * 0.7 ? 'mobile' : q < (AT.api + AT.data) / 2 ? 'api' : q < (AT.data + 1) / 2 ? 'data' : 'release';
-        if (busy && tier[at].lit) tier[at].heat = Math.max(tier[at].heat, 0.8);
-      }
     }
-    railLit.scale.x = Math.max(0.001, ride.x);
-    railLit.position.x = railStart + ride.x / 2;
-    railLit.visible = T > 5.6;
-    for (const [i, node] of nodes.entries()) node.material.color.set(ride.x >= STRIDE * (i + 1) - 0.4 && T > 5.6 ? AMBER : '#55544f');
+    if (railLit) {
+      const end = shown && Math.abs(signal.position.y - 0.05) < 0.2 ? signal.position.x : ride.x + railDot;
+      const len = Math.max(0.001, end - railStart);
+      railLit.scale.x = len;
+      railLit.position.set(railStart + len / 2, 0.014, R.railZ);
+      railLit.visible = T > (path ? 1.9 : 0.6) && (!!R.path?.flat || T > 5.6 || !path);
+    }
+    R.update(s);
+    live.lastX = ride.x;
 
-    // Project names fade in as the rig nears their station. Phones are too narrow for them.
-    for (const n of names) {
+    // Project names fade in as the centrepiece nears their station. Phones are too narrow for them.
+    for (const [i, n] of names.entries()) {
       const near = 1 - span(STRIDE * 0.5, STRIDE * 0.92, Math.abs(ride.x - n.station));
-      const o = view.wide && T > firstStop - 0.75 && !closing ? near : 0;
+      const o = view.wide && !live.hidden.has(i) && T > firstStop - 0.75 && !closing ? near : 0;
       n.material.opacity = o;
       n.mirror.opacity = o * 0.1;
       n.group.visible = o > 0.01;
     }
 
-    // Lights and camera travel with the rig. While it moves, the camera hangs back and then catches up.
+    // Lights and camera travel too. While the centrepiece moves, the camera hangs back and then catches up.
     poseAt(T);
-    const back2 = clamp(1.32 / camera.aspect, 1, 2.5);
-    camDir.copy(pose.dir).multiplyScalar(pose.dist * back2 + travel * 1.6);
+    const far = clamp(1.32 / camera.aspect, 1, 2.5);
+    camDir.copy(pose.dir).multiplyScalar(pose.dist * far + travel * 1.6);
     tmp.set(ride.x - travel * 1.9 + pose.aim.x, pose.aim.y, pose.aim.z);
     camera.position.copy(tmp).add(camDir);
     if (!still) {
@@ -699,13 +1450,15 @@ export function createScene(canvas, { layerNames, projects, demo, hero, timeline
       camera.position.y += live.ptrY * 0.35;
     }
     camera.lookAt(tmp);
-    key.position.set(ride.x + live.sunSide * 7, 13, 9.5);
-    key.target.position.set(ride.x, 2.2, 0);
-    fill.position.set(ride.x + 9, 5, 6);
-    fill.target.position.set(ride.x, 2, 0);
-    back.position.set(ride.x + 4, 6, -9);
-    back.target.position.set(ride.x, 2, 0);
+    const fx = ride.x + pose.aim.x * 0.5;
+    key.position.set(fx + live.sunSide * 7, 13, 9.5);
+    key.target.position.set(fx, 2.2, 0);
+    fill.position.set(fx + 9, 5, 6);
+    fill.target.position.set(fx, 2, 0);
+    back.position.set(fx + 4, 6, -9);
+    back.target.position.set(fx, 2, 0);
     renderer.render(scene, camera);
+    if ((drawn += 1) === 3) onDrawn?.();
 
     // Ease off the resolution, then the shadows, if frames run slow.
     slow = dt > 0.034 ? slow + 1 : Math.max(0, slow - 2);
@@ -718,7 +1471,27 @@ export function createScene(canvas, { layerNames, projects, demo, hero, timeline
       if (quality === caps.length - 1) key.castShadow = false;
     }
   }
-  runLoop(canvas, frame);
+  // The frame loop. It sleeps while the tab is hidden and stops for good when the scene is swapped out.
+  const off = new AbortController();
+  let alive = true;
+  let raf = 0;
+  let last = performance.now();
+  const tick = (now) => {
+    raf = 0;
+    if (!alive) return;
+    const dt = Math.min(Math.max((now - last) / 1000, 0), 0.05);
+    last = now;
+    frame(dt);
+    schedule();
+  };
+  const schedule = () => {
+    if (!raf && alive && !document.hidden) {
+      last = performance.now();
+      raf = requestAnimationFrame(tick);
+    }
+  };
+  document.addEventListener('visibilitychange', schedule, { signal: off.signal });
+  schedule();
 
   if (!still) {
     addEventListener(
@@ -728,30 +1501,60 @@ export function createScene(canvas, { layerNames, projects, demo, hero, timeline
         live.ptrX = (e.clientX / innerWidth - 0.5) * 2;
         live.ptrY = (e.clientY / innerHeight - 0.5) * -2;
       },
-      { passive: true },
+      { passive: true, signal: off.signal },
     );
   }
   // Labels and names are drawn with web fonts, so they are redrawn once those arrive.
   const redraw = () => {
-    for (const t of tiers) t.drawn = '';
+    if (!alive) return;
+    scene.traverse((o) => o.userData.reset?.());
     for (const n of names) drawName(n);
     live.screens = '';
+    live.demoScreen = '';
   };
   Promise.all([document.fonts.load(`400 50px ${MONO}`), document.fonts.load(`500 300px ${DISPLAY}`)]).then(redraw, redraw);
   document.fonts?.ready.then(redraw);
 
   return {
+    namesInScene: !!R.names || !!R.namesInScene,
     // How far the page has scrolled, counted in panels.
     setProgress(T) {
       live.target = T;
     },
+    // Shows a QR code on the centrepiece's phone. Returns false if it has no phone to show it on.
     showQR(qr) {
+      if (qr && !R.showQR()) return false;
       live.qr = qr;
       live.screens = '';
+      return true;
     },
     setHour,
     onDrawn(fn) {
       onDrawn = fn;
+    },
+    // Projects whose text runs too long for the name to stand beside it: the page shows the name instead.
+    hideNames(indexes) {
+      live.hidden = new Set(indexes);
+    },
+    hasNames: names.length > 0,
+    // Jumps straight to a scroll position, without easing towards it.
+    jump(T) {
+      live.target = live.T = T;
+    },
+    dispose() {
+      alive = false;
+      cancelAnimationFrame(raf);
+      off.abort();
+      scene.traverse((o) => {
+        o.geometry?.dispose();
+        for (const m of [o.material].flat()) {
+          if (!m) continue;
+          m.map?.dispose();
+          m.dispose();
+        }
+      });
+      renderer.dispose();
+      renderer.forceContextLoss();
     },
   };
 }

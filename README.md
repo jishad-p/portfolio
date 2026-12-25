@@ -8,13 +8,26 @@ Portfolio sites for Jishad Pukkunnummal, built with [three.js](https://threejs.o
 
 ## Trace
 
-A phone and a browser stand on a stack of the five layers of a product: mobile app, website, API,
-database and release.
+A full-screen 3D stage sits behind the page and moves exactly as far as the page scrolls. The colours and
+type are warm charcoal, off-white and amber, in Clash Grotesk and DM Mono.
+
+The centrepiece of the stage is still being chosen. All five candidates are built and animated, and the
+row at the bottom of the stage switches between them in place (or open `trace/?concept=1` to `5`):
+
+| # | `concept` | What it is |
+| --- | --- | --- |
+| 1 | `devices` | A laptop and a phone, with the five layers as plates in front. The laptop shuts and the phone is put down when a project has no website or app. |
+| 2 | `ball` | The request is a ball on a track, rolling through one gate per layer as the page scrolls. |
+| 3 | `printer` | One long paper tape. The request prints as a five-step receipt, then every project prints as a ticket. |
+| 4 | `phone` | One device with glass sheets for the other layers fanned out behind it. They fold away while it travels. |
+| 5 | `gallery` | Every project hangs in a row and the camera walks past. |
+
+Each one follows the same script:
 
 - **One request, end to end.** Scrolling walks one real action from the NSS app (an officer recording
   attendance) from the phone, through the API, into the database and back.
-- **One stop per project.** The devices show that project's real screens, and only the layers you built
-  light up yellow. A device sinks into the stack when its layer was not part of the project.
+- **One stop per project.** The screens are that project's real ones, and only the layers you built
+  light up amber.
 - **Top bar.** Name, role, Sharjah local time, availability and visa stay visible as plain text.
 - **30-second version.** One sheet with the facts, stack, UAE work, store apps and contact buttons. It has
   its own address, `trace/#brief`, so it can be sent on its own.
@@ -115,7 +128,7 @@ src/content.js        the resume, as data
 src/shared/           helpers used by every template (DOM, WebGL setup, base CSS)
 src/layers/           Layers: page, styles and the 3D stack
 src/showroom/         Showroom: page, styles, the 3D stage and the device title cards
-src/trace/            Trace: page, styles and the 3D stack with its devices and signal
+src/trace/            Trace: page, styles, and the 3D stage with its five centrepieces
 src/route/            Route: page, styles, the globe and its land-dot data
 scripts/              rebuilds the globe's land dots (npm run make:dots)
 ```

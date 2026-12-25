@@ -22,7 +22,7 @@ import {
   languages,
   layerName,
 } from '../content.js';
-import { createScene, softwareGL } from './scene.js';
+import { createScene, softwareGL, CONCEPTS } from './scene.js';
 
 const root = document.documentElement;
 const params = new URLSearchParams(location.search);
@@ -214,14 +214,23 @@ track.append(
 );
 
 // The row along the bottom of the stage.
-const where = h('span', {}, '');
+const where = h('span', { 'aria-hidden': 'true' }, '');
+// While the direction is still open, the page carries all five centrepieces and a switch between them.
+const pickName = h('span', { class: 'pick__name' }, '');
+const pick = h(
+  'div',
+  { class: 'pick', role: 'group', 'aria-label': 'Choose a 3D design' },
+  h('span', { class: 'pick__label' }, 'Design'),
+  CONCEPTS.map((c, i) => h('button', { type: 'button', class: 'pick__n', title: c.title, 'aria-pressed': 'false', dataset: { concept: c.id } }, String(i + 1))),
+  pickName,
+);
 const stageFoot = h(
   'div',
-  { class: 'foot', 'aria-hidden': 'true' },
-  h('span', {}, `${person.location} — `, clock),
+  { class: 'foot' },
+  h('span', { 'aria-hidden': 'true' }, `${person.location} — `, clock),
   where,
-  h('span', {}, 'Amber marks the layers I built'),
-  h('span', { class: 'foot__status' }, person.availability),
+  pick,
+  h('span', { class: 'foot__status', 'aria-hidden': 'true' }, person.availability),
 );
 document.getElementById('stage').append(stageFoot);
 
@@ -416,33 +425,72 @@ function setBrief(on, { silent = false } = {}) {
 const panels = [...track.querySelectorAll('.panel')];
 const firstStop = panels.findIndex((p) => p.dataset.view === 'project');
 const outroAt = panels.findIndex((p) => p.dataset.view === 'outro');
-const canvas = document.getElementById('scene');
 const forced = params.get('gl') === 'force';
-const scene =
-  params.get('gl') === 'off' || (!forced && softwareGL())
-    ? null
-    : createScene(canvas, {
+const canDraw = params.get('gl') !== 'off' && (forced || !softwareGL());
+const asked = params.get('concept') ?? '';
+const startConcept = CONCEPTS.find((c, i) => c.id === asked || String(i + 1) === asked) ?? CONCEPTS[0];
+let scene = null;
+let hourNow = 13;
+// Puts one of the centrepieces on the stage, in place of whichever was there.
+function mount(concept) {
+  scene?.dispose();
+  scene = null;
+  root.classList.remove('is-ready');
+  const old = document.getElementById('scene');
+  const canvas = h('canvas', { id: 'scene', 'aria-hidden': 'true' });
+  old.replaceWith(canvas);
+  scene = canDraw
+    ? createScene(canvas, {
+        kind: concept.id,
         layerNames: Object.fromEntries(layers.map((l) => [l.id, l.name])),
         projects,
         demo: demoProject,
         hero: { phone: demoProject, browser: byId('changan') },
         timeline: { firstStop, outroAt },
-      });
-
-if (scene) {
-  root.classList.add('has-gl');
+      })
+    : null;
+  root.dataset.concept = concept.id;
+  root.classList.toggle('names-3d', !!scene?.namesInScene);
+  for (const b of pick.querySelectorAll('.pick__n')) b.setAttribute('aria-pressed', String(b.dataset.concept === concept.id));
+  pickName.textContent = concept.title;
+  if (!scene) return;
   scene.onDrawn(() => root.classList.add('is-ready'));
-} else {
-  root.classList.add('no-gl');
-  const note = document.getElementById('note');
-  note.hidden = false;
-  note.textContent = 'The 3D stage needs a graphics card, so this is the plain version. Everything else works.';
+  scene.setHour(hourNow);
+  if (centres.length) {
+    measure();
+    scene.jump(progress());
+  }
 }
+pick.addEventListener('click', (e) => {
+  const b = e.target.closest('.pick__n');
+  if (!b || b.getAttribute('aria-pressed') === 'true') return;
+  closeQR();
+  mount(CONCEPTS.find((c) => c.id === b.dataset.concept));
+  try {
+    const next = new URLSearchParams(location.search);
+    next.set('concept', b.dataset.concept);
+    history.replaceState(null, '', `${location.pathname}?${next}${location.hash}`);
+  } catch {
+    // Some embedded viewers do not allow the address to change. The switch still works.
+  }
+});
 
 // How far the page has scrolled, counted in panels: 2.5 is halfway between the third panel and the fourth.
 // The 3D scene is a function of this number, so it moves exactly as far as the page does.
 let centres = [];
+const stopPanels = panels.filter((p) => p.dataset.view === 'project');
 const measure = () => {
+  // A project's name stands on the 3D floor at the lower left. Where the text would run into it, the page shows the name instead.
+  for (const p of stopPanels) p.classList.remove('name-dom');
+  if (scene?.hasNames) {
+    const long = stopPanels.map((p) => {
+      const top = p.getBoundingClientRect().top;
+      const shown = [...p.children].filter((c) => c.offsetHeight > 0);
+      return Math.max(...shown.map((c) => c.getBoundingClientRect().bottom - top)) > innerHeight * 0.63;
+    });
+    stopPanels.forEach((p, i) => p.classList.toggle('name-dom', long[i]));
+    scene.hideNames(long.flatMap((on, i) => (on ? [i] : [])));
+  }
   centres = panels.map((p) => {
     const r = p.getBoundingClientRect();
     return r.top + scrollY + r.height / 2;
@@ -455,6 +503,14 @@ function progress() {
     if (mid < centres[i + 1]) return i + (mid - centres[i]) / (centres[i + 1] - centres[i]);
   }
   return centres.length - 1;
+}
+mount(startConcept);
+if (scene) root.classList.add('has-gl');
+else {
+  root.classList.add('no-gl');
+  const note = document.getElementById('note');
+  note.hidden = false;
+  note.textContent = 'The 3D stage needs a graphics card, so this is the plain version. Everything else works.';
 }
 let current = null;
 function closeQR() {
@@ -484,6 +540,7 @@ function onScroll() {
 }
 measure();
 onScroll();
+scene?.jump(progress());
 addEventListener('scroll', onScroll, { passive: true });
 new ResizeObserver(() => {
   measure();
@@ -498,8 +555,8 @@ track.addEventListener('click', (e) => {
   closeQR();
   if (wasOn) return;
   b.setAttribute('aria-pressed', 'true');
-  if (scene && innerWidth > 820) {
-    scene.showQR({ modules: qrModules(b.dataset.href), caption: b.dataset.store });
+  if (scene && innerWidth > 820 && scene.showQR({ modules: qrModules(b.dataset.href), caption: b.dataset.store })) {
+    // The scene's own phone is showing the code.
   } else {
     const pop = b.closest('.panel').querySelector('.qr-pop');
     pop.replaceChildren(qrImage(b.dataset.href, b.dataset.label), h('p', {}, b.dataset.label));
@@ -515,6 +572,7 @@ function tick() {
   const mm = Number(parts.find((p) => p.type === 'minute').value);
   clock.textContent = `${two(hh)}:${two(mm)}`;
   const hour = params.has('hour') ? Number(params.get('hour')) : hh + mm / 60;
+  hourNow = hour;
   const sky = scene?.setHour(hour);
   root.dataset.sky = hour > 6.2 && hour < 18.4 ? (sky && sky.warm > 0.45 ? 'dusk' : 'day') : 'night';
 }

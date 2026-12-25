@@ -480,9 +480,62 @@ body {
 .panel--outro h2 {
   max-width: 11ch;
 }
+/* The switch between the five 3D designs. It is part of the preview, not of the finished site. */
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: -5px;
+  white-space: nowrap;
+}
+.pick__label {
+  margin-right: 4px;
+}
+.pick__n {
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--faint);
+  color: var(--paper);
+  font: inherit;
+  line-height: 24px;
+  text-align: center;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+.pick__n:hover {
+  border-color: var(--paper);
+}
+.pick__n[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--ink);
+}
+.pick__name {
+  margin-left: 6px;
+  color: var(--paper);
+}
 /* On a wide screen with 3D the project's name is in the scene, so the heading is kept for screen readers only. */
 @media (min-width: 821px) {
-  .has-gl .stop__name {
+  /* The name stands on the floor at the lower left, so the text keeps to the top. */
+  .has-gl.names-3d .panel--stop,
+  .has-gl[data-concept='printer'] .panel:not(.panel--hero) {
+    justify-content: flex-start;
+    padding-top: calc(var(--bar) + 4vh);
+  }
+  /* The printer's paper runs the width of the stage, so the text sits on a dark column of its own. */
+  .has-gl[data-concept='printer'] .panel:not(.panel--hero) {
+    position: relative;
+    isolation: isolate;
+  }
+  .has-gl[data-concept='printer'] .panel:not(.panel--hero)::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: -1;
+    width: calc(min(38vw, 31rem) + var(--m) * 3);
+    background: linear-gradient(90deg, rgba(27, 26, 24, 0.94) 82%, rgba(27, 26, 24, 0));
+  }
+  .has-gl.names-3d .panel--stop:not(.name-dom) .stop__name {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -876,7 +929,7 @@ body {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .bar__what > span,
-  .foot > :nth-child(3) {
+  .foot > :nth-child(2) {
     display: none;
   }
   .bar__what {
@@ -907,8 +960,26 @@ body {
     font-size: clamp(2.4rem, 13vw, 5rem);
     white-space: normal;
   }
+  /* Only the design switch stays, under the bar. */
   .foot {
+    display: block;
+    inset: calc(var(--bar) + 6px) var(--m) auto auto;
+  }
+  .foot > :not(.pick) {
     display: none;
+  }
+  .pick {
+    margin: 0;
+  }
+  .pick__label,
+  .pick__name {
+    display: none;
+  }
+  .pick__n {
+    width: 32px;
+    height: 32px;
+    line-height: 30px;
+    background: rgba(18, 17, 16, 0.7);
   }
   /* The stage keeps the top of the screen; each panel is a sheet that starts below it and scrolls up over it. */
   .panel,
