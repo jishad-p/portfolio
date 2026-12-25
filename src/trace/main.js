@@ -135,8 +135,8 @@ function stopPanel(project, index) {
   const stores = storeLinks(project);
   return h(
     'section',
-    { class: 'panel panel--stop', id: `p-${project.id}`, dataset: { view: 'project', project: project.id } },
-    h('p', { class: 'label' }, num(index + 1), ` ${project.kind} — ${project.where}`),
+    { class: 'panel panel--stop', id: `p-${project.id}`, dataset: { view: 'project', project: project.id, n: String(index + 1) } },
+    h('p', { class: 'label' }, num(index + 1), project.featured && h('span', { class: 'feat' }, ' Featured'), ` ${project.kind} — ${project.where}`),
     h('h2', { class: 'stop__name' }, project.name),
     h('p', { class: 'lead' }, project.summary),
     h('p', { class: 'tags' }, project.facts.join(' · ')),
@@ -162,11 +162,10 @@ function stopPanel(project, index) {
 }
 
 const track = document.getElementById('track');
-track.append(
-  h(
+const heroPanel = h(
     'section',
     { class: 'panel panel--hero', dataset: { view: 'hero' } },
-    h('p', { class: 'label' }, num(1), ' Full-stack — mobile, web, API'),
+    h('p', { class: 'label' }, 'Full-stack — mobile, web, API'),
     h(
       'div',
       { class: 'hero__intro' },
@@ -178,16 +177,16 @@ track.append(
         h('a', { class: 'go go--dim', href: person.whatsapp, target: '_blank', rel: 'noopener' }, 'WhatsApp ↗'),
       ),
     ),
-  ),
-  h(
+);
+const introPanel = h(
     'section',
     { class: 'panel panel--step', id: 'request', dataset: { view: 'demo', step: '0' } },
-    h('p', { class: 'label' }, num(2), ' One request — the NSS Farook College app'),
+    h('p', { class: 'label' }, h('span', { class: 'num' }, 'Walkthrough'), ' — the NSS Farook College app'),
     h('h2', {}, 'One request, end to end.'),
     h('p', { class: 'body' }, 'This is the app I built for the National Service Scheme unit at Farook College. Follow one tap from the phone to the database and back.'),
     h('p', { class: 'hint' }, 'Keep scrolling. Each layer lights up as the request reaches it.'),
-  ),
-  ...steps.map((s, i) =>
+);
+const stepPanels = steps.map((s, i) =>
     h(
       'section',
       { class: 'panel panel--step', dataset: { view: 'demo', step: String(i + 1) } },
@@ -196,9 +195,9 @@ track.append(
       h('p', { class: 'body' }, s.text),
       i === steps.length - 1 && h('p', { class: 'stop__links' }, h('a', { class: 'go go--dim', href: '#request' }, 'Watch it again ↑')),
     ),
-  ),
-  ...projects.map(stopPanel),
-  h(
+);
+const stopPanels = projects.map(stopPanel);
+const outroPanel = h(
     'section',
     { class: 'panel panel--outro', dataset: { view: 'outro' } },
     h('p', { class: 'label' }, 'End of the line'),
@@ -210,8 +209,38 @@ track.append(
       h('a', { class: 'go go--fill', href: person.whatsapp, target: '_blank', rel: 'noopener' }, 'Message me on WhatsApp'),
       h('a', { class: 'go go--box', href: `mailto:${person.email}` }, 'Email me'),
     ),
-  ),
 );
+
+// ---------- The running order ----------
+// Each of the five 3D designs suits some of the work, so the full site uses them all. An act is one
+// design and the projects it shows; the camera travels from act to act as the page scrolls.
+const MIX = [
+  { kind: 'devices', hero: true, projects: [] },
+  { kind: 'gallery', projects: ['changan', 'binhilal'] },
+  { kind: 'phone', demo: true, projects: ['nss'] },
+  { kind: 'ball', projects: ['devoc', 'ateit'] },
+  { kind: 'printer', projects: ['alhind', 'sinca', 'myskilldb'] },
+  { kind: 'devices', projects: ['cassie'], outro: true },
+];
+// The order of the panels on the page, and where each one falls in its act's own time:
+// 0 is the opening, 1 to 6 the request walkthrough, 7 onwards one per project, then the close.
+function planFor(concept) {
+  const acts = concept.id === 'mix' ? MIX : [{ kind: concept.id, hero: true, demo: true, projects: projects.map((p) => p.id), outro: true }];
+  const order = [];
+  const beats = [];
+  acts.forEach((act, i) => {
+    const add = (panel, vt) => {
+      panel.dataset.style = act.kind;
+      order.push(panel);
+      beats.push({ act: i, vt });
+    };
+    if (act.hero) add(heroPanel, 0);
+    if (act.demo) [introPanel, ...stepPanels].forEach((panel, j) => add(panel, 1 + j));
+    act.projects.forEach((id, j) => add(stopPanels[projects.indexOf(byId(id))], 7 + j));
+    if (act.outro) add(outroPanel, 7 + act.projects.length);
+  });
+  return { acts: acts.map((act) => ({ ...act, projects: act.projects.map(byId) })), order, beats };
+}
 
 // The row along the bottom of the stage.
 const where = h('span', { 'aria-hidden': 'true' }, '');
@@ -221,7 +250,7 @@ const pick = h(
   'div',
   { class: 'pick', role: 'group', 'aria-label': 'Choose a 3D design' },
   h('span', { class: 'pick__label' }, 'Design'),
-  CONCEPTS.map((c, i) => h('button', { type: 'button', class: 'pick__n', title: c.title, 'aria-pressed': 'false', dataset: { concept: c.id } }, String(i + 1))),
+  CONCEPTS.map((c, i) => h('button', { type: 'button', class: c.id === 'mix' ? 'pick__n pick__n--mix' : 'pick__n', title: c.title, 'aria-pressed': 'false', dataset: { concept: c.id } }, c.id === 'mix' ? 'Mix' : String(i))),
   pickName,
 );
 const stageFoot = h(
@@ -235,7 +264,7 @@ const stageFoot = h(
 document.getElementById('stage').append(stageFoot);
 
 // ---------- Record: the written part, on paper ----------
-let blockCount = 2;
+let blockCount = 0;
 const block = (id, title, ...body) => h('section', { class: 'block', id }, h('h2', {}, num((blockCount += 1)), ` ${title}`), h('div', { class: 'block__body' }, body));
 const contactRows = [
   ['Email', h('a', { href: `mailto:${person.email}` }, person.email)],
@@ -422,75 +451,38 @@ function setBrief(on, { silent = false } = {}) {
 }
 
 // ---------- Stage ----------
-const panels = [...track.querySelectorAll('.panel')];
-const firstStop = panels.findIndex((p) => p.dataset.view === 'project');
-const outroAt = panels.findIndex((p) => p.dataset.view === 'outro');
 const forced = params.get('gl') === 'force';
 const canDraw = params.get('gl') !== 'off' && (forced || !softwareGL());
 const asked = params.get('concept') ?? '';
-const startConcept = CONCEPTS.find((c, i) => c.id === asked || String(i + 1) === asked) ?? CONCEPTS.find((c) => c.id === 'ball');
+const startConcept = CONCEPTS.find((c, i) => c.id === asked || (i > 0 && String(i) === asked)) ?? CONCEPTS[0];
+// The opening shows the two featured sites: Changan on the laptop, Bin Hilal on the phone.
+const heroScreens = {
+  browser: byId('changan'),
+  phone: { phoneScreen: new URL('../assets/screens/binhilal-phone.jpg', import.meta.url).href, phoneHasStatusBar: false },
+};
 let scene = null;
 let hourNow = 13;
-// Puts one of the centrepieces on the stage, in place of whichever was there.
-function mount(concept) {
-  scene?.dispose();
-  scene = null;
-  root.classList.remove('is-ready');
-  const old = document.getElementById('scene');
-  const canvas = h('canvas', { id: 'scene', 'aria-hidden': 'true' });
-  old.replaceWith(canvas);
-  scene = canDraw
-    ? createScene(canvas, {
-        kind: concept.id,
-        layerNames: Object.fromEntries(layers.map((l) => [l.id, l.name])),
-        projects,
-        demo: demoProject,
-        hero: { phone: demoProject, browser: byId('changan') },
-        timeline: { firstStop, outroAt },
-      })
-    : null;
-  root.dataset.concept = concept.id;
-  root.classList.toggle('names-3d', !!scene?.namesInScene);
-  for (const b of pick.querySelectorAll('.pick__n')) b.setAttribute('aria-pressed', String(b.dataset.concept === concept.id));
-  pickName.textContent = concept.title;
-  if (!scene) return;
-  scene.onDrawn(() => root.classList.add('is-ready'));
-  scene.setHour(hourNow);
-  if (centres.length) {
-    measure();
-    scene.jump(progress());
-  }
-}
-pick.addEventListener('click', (e) => {
-  const b = e.target.closest('.pick__n');
-  if (!b || b.getAttribute('aria-pressed') === 'true') return;
-  closeQR();
-  mount(CONCEPTS.find((c) => c.id === b.dataset.concept));
-  try {
-    const next = new URLSearchParams(location.search);
-    next.set('concept', b.dataset.concept);
-    history.replaceState(null, '', `${location.pathname}?${next}${location.hash}`);
-  } catch {
-    // Some embedded viewers do not allow the address to change. The switch still works.
-  }
-});
+let panels = [];
+let centres = [];
+let current = null;
 
 // How far the page has scrolled, counted in panels: 2.5 is halfway between the third panel and the fourth.
 // The 3D scene is a function of this number, so it moves exactly as far as the page does.
-let centres = [];
-const stopPanels = panels.filter((p) => p.dataset.view === 'project');
-const measure = () => {
-  // A project's name stands on the 3D floor at the lower left. Where the text would run into it, the page shows the name instead.
-  for (const p of stopPanels) p.classList.remove('name-dom');
-  if (scene?.hasNames) {
-    const long = stopPanels.map((p) => {
-      const top = p.getBoundingClientRect().top;
-      const shown = [...p.children].filter((c) => c.offsetHeight > 0);
-      return Math.max(...shown.map((c) => c.getBoundingClientRect().bottom - top)) > innerHeight * 0.63;
-    });
-    stopPanels.forEach((p, i) => p.classList.toggle('name-dom', long[i]));
-    scene.hideNames(long.flatMap((on, i) => (on ? [i] : [])));
+function measure() {
+  // A project's name stands on the 3D floor at the lower left, or the centrepiece carries it (a printed ticket).
+  // Where the text would run into a floor name, the page shows the name instead.
+  const hidden = [];
+  for (const p of stopPanels) {
+    p.classList.remove('name-3d');
+    const mode = scene?.nameMode(p.dataset.project) ?? 'none';
+    if (mode === 'none') continue;
+    const top = p.getBoundingClientRect().top;
+    const shown = [...p.children].filter((c) => c.offsetHeight > 0 && !c.classList.contains('stop__name'));
+    const long = mode === 'floor' && Math.max(...shown.map((c) => c.getBoundingClientRect().bottom - top)) > innerHeight * 0.6;
+    p.classList.toggle('name-3d', !long);
+    if (long) hidden.push(p.dataset.project);
   }
+  scene?.hideNames(hidden);
   centres = panels.map((p) => {
     const r = p.getBoundingClientRect();
     // Where this panel's text starts and ends, for the soft dark backing some designs put behind it.
@@ -499,7 +491,7 @@ const measure = () => {
     p.style.setProperty('--text-bottom', `${Math.max(...shown.map((c) => c.bottom)) - r.top}px`);
     return r.top + scrollY + r.height / 2;
   });
-};
+}
 function progress() {
   const mid = scrollY + innerHeight / 2;
   if (mid <= centres[0]) return 0;
@@ -508,15 +500,6 @@ function progress() {
   }
   return centres.length - 1;
 }
-mount(startConcept);
-if (scene) root.classList.add('has-gl');
-else {
-  root.classList.add('no-gl');
-  const note = document.getElementById('note');
-  note.hidden = false;
-  note.textContent = 'The 3D stage needs a graphics card, so this is the plain version. Everything else works.';
-}
-let current = null;
 function closeQR() {
   for (const b of track.querySelectorAll('.qr[aria-pressed="true"]')) b.setAttribute('aria-pressed', 'false');
   for (const p of track.querySelectorAll('.qr-pop')) p.hidden = true;
@@ -532,19 +515,74 @@ function onScroll() {
   el.classList.add('is-current');
   closeQR();
   root.dataset.view = el.dataset.view;
-  const i = panels.indexOf(el);
   where.textContent =
     el.dataset.view === 'project'
-      ? `Project ${two(i - firstStop + 1)} / ${two(projects.length)}`
+      ? `Project ${two(Number(el.dataset.n))} / ${two(projects.length)}`
       : el.dataset.view === 'demo' && Number(el.dataset.step) > 0
         ? `Step ${el.dataset.step} / ${steps.length}`
         : el.dataset.view === 'outro'
           ? 'End of the line'
-          : 'Scroll to follow one request';
+          : el.dataset.view === 'demo'
+            ? 'Scroll to follow one request'
+            : 'Scroll to see the work';
 }
-measure();
-onScroll();
-scene?.jump(progress());
+
+// Puts a design on the stage in place of whichever was there, and puts the page's panels in its running order.
+function mount(concept) {
+  const keep = current;
+  scene?.dispose();
+  scene = null;
+  root.classList.remove('is-ready');
+  const plan = planFor(concept);
+  panels = plan.order;
+  track.replaceChildren(...panels);
+  const canvas = h('canvas', { id: 'scene', 'aria-hidden': 'true' });
+  document.getElementById('scene').replaceWith(canvas);
+  scene = canDraw
+    ? createScene(canvas, {
+        acts: plan.acts,
+        beats: plan.beats,
+        layerNames: Object.fromEntries(layers.map((l) => [l.id, l.name])),
+        projects,
+        demo: demoProject,
+        hero: heroScreens,
+      })
+    : null;
+  root.dataset.concept = concept.id;
+  for (const b of pick.querySelectorAll('.pick__n')) b.setAttribute('aria-pressed', String(b.dataset.concept === concept.id));
+  pickName.textContent = concept.title;
+  measure();
+  // The same panel stays in view, wherever the new order has put it.
+  if (keep) scrollTo({ top: centres[panels.indexOf(keep)] - innerHeight / 2, behavior: 'instant' });
+  current = null;
+  onScroll();
+  if (!scene) return;
+  scene.onDrawn(() => root.classList.add('is-ready'));
+  scene.setHour(hourNow);
+  scene.jump(progress());
+}
+pick.addEventListener('click', (e) => {
+  const b = e.target.closest('.pick__n');
+  if (!b || b.getAttribute('aria-pressed') === 'true') return;
+  closeQR();
+  mount(CONCEPTS.find((c) => c.id === b.dataset.concept));
+  try {
+    const next = new URLSearchParams(location.search);
+    next.set('concept', b.dataset.concept);
+    history.replaceState(null, '', `${location.pathname}?${next}${location.hash}`);
+  } catch {
+    // Some embedded viewers do not allow the address to change. The switch still works.
+  }
+});
+
+mount(startConcept);
+if (scene) root.classList.add('has-gl');
+else {
+  root.classList.add('no-gl');
+  const note = document.getElementById('note');
+  note.hidden = false;
+  note.textContent = 'The 3D stage needs a graphics card, so this is the plain version. Everything else works.';
+}
 addEventListener('scroll', onScroll, { passive: true });
 new ResizeObserver(() => {
   measure();

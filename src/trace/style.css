@@ -70,7 +70,8 @@ body {
   letter-spacing: 0.02em;
   text-transform: uppercase;
 }
-.num {
+.num,
+.feat {
   color: var(--accent);
 }
 
@@ -502,6 +503,10 @@ body {
   cursor: pointer;
   transition: background 0.2s, color 0.2s, border-color 0.2s;
 }
+.pick__n--mix {
+  width: auto;
+  padding: 0 9px;
+}
 .pick__n:hover {
   border-color: var(--paper);
 }
@@ -517,23 +522,25 @@ body {
 /* On a wide screen with 3D the project's name is in the scene, so the heading is kept for screen readers only. */
 @media (min-width: 821px) {
   /* The name stands on the floor at the lower left, so the text keeps to the top. */
-  .has-gl.names-3d .panel--stop,
-  .has-gl[data-concept='printer'] .panel:not(.panel--hero) {
+  .has-gl .panel--stop[data-style='devices'],
+  .has-gl .panel--stop[data-style='phone'],
+  .has-gl .panel--stop[data-style='gallery'],
+  .has-gl .panel[data-style='printer']:not(.panel--hero) {
     justify-content: flex-start;
     padding-top: calc(var(--bar) + 4vh);
   }
   /* The ball's track and the printer's paper pass under the text, so the text gets a soft dark backing. */
-  .has-gl[data-concept='ball'] .panel:not(.panel--hero) {
+  .has-gl .panel[data-style='ball']:not(.panel--hero) {
     justify-content: flex-start;
     padding-top: calc(var(--bar) + 3vh);
   }
-  .has-gl[data-concept='ball'] .panel:not(.panel--hero),
-  .has-gl[data-concept='printer'] .panel:not(.panel--hero) {
+  .has-gl .panel[data-style='ball']:not(.panel--hero),
+  .has-gl .panel[data-style='printer']:not(.panel--hero) {
     position: relative;
     isolation: isolate;
   }
-  .has-gl[data-concept='ball'] .panel:not(.panel--hero)::before,
-  .has-gl[data-concept='printer'] .panel:not(.panel--hero)::before {
+  .has-gl .panel[data-style='ball']:not(.panel--hero)::before,
+  .has-gl .panel[data-style='printer']:not(.panel--hero)::before {
     content: '';
     position: absolute;
     z-index: -1;
@@ -547,7 +554,7 @@ body {
     -webkit-mask-composite: source-in;
     mask-composite: intersect;
   }
-  .has-gl.names-3d .panel--stop:not(.name-dom) .stop__name {
+  .has-gl .panel--stop.name-3d .stop__name {
     position: absolute;
     width: 1px;
     height: 1px;

@@ -1,5 +1,6 @@
-// The stage for Trace. One engine (floor, lights, camera, scroll timeline, the request's signal)
-// and five interchangeable centrepieces. Everything is a function of how far the page has scrolled.
+// The stage for Trace. One world (floor, lights, camera) with a row of acts on it. Each act is one of
+// five centrepieces showing some of the projects, and the camera travels from act to act as the page
+// scrolls. Everything is a function of how far the page has scrolled.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import qrcode from 'qrcode-generator';
@@ -18,6 +19,7 @@ const two = (n) => String(n).padStart(2, '0');
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 export const CONCEPTS = [
+  { id: 'mix', title: 'All five, mixed' },
   { id: 'devices', title: 'Devices only' },
   { id: 'ball', title: 'Request as a ball' },
   { id: 'printer', title: 'Ticket printer' },
@@ -474,8 +476,8 @@ function buildPhone(ctx) {
     });
   const st = { open: 0.05, front: 'tall' };
   const hy = sizes.tall[1] * 0.56;
-  ctx.scene.updateMatrixWorld(true);
-  const floorPoint = fan.worldToLocal(V(3.2, 0.03, 3.3));
+  ctx.world.updateMatrixWorld(true);
+  const floorPoint = fan.worldToLocal(ctx.scene.localToWorld(V(3.2, 0.03, 3.3)));
 
   return {
     names: { offset: -7.5, width: 3.6, z: 1.4 },
@@ -528,7 +530,7 @@ function buildPhone(ctx) {
 
 // ---------- 2. The request is a ball: it rolls a track through one gate per layer ----------
 function buildBall(ctx) {
-  const STRIDE = 22;
+  const STRIDE = ctx.stride;
   const zT = 1.4;
   const gates = [-6, -3, 0, 3, 6];
   const length = STRIDE * ctx.projects.length;
@@ -537,8 +539,8 @@ function buildBall(ctx) {
     const bump = (c, w, a) => a * Math.exp(-(((u - c) / w) ** 2));
     return 0.42 + bump(-7.6, 0.9, 0.63) + bump(-1.5, 0.9, 0.58) + bump(4.5, 0.9, 0.83) + bump(8.9, 0.9, 0.5);
   };
-  const from = -26;
-  const to = length + 26;
+  const from = ctx.lo;
+  const to = ctx.hi;
   const pts = [];
   for (let x = from; x <= to; x += 0.5) pts.push(V(x, height(x), zT));
   const centre = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.5);
@@ -645,7 +647,6 @@ function buildBall(ctx) {
   const tmp = V(0, 0, 0);
 
   return {
-    stride: STRIDE,
     names: null,
     railZ: null,
     poses: {
@@ -657,6 +658,7 @@ function buildBall(ctx) {
       outro: { dir: [-0.56, 0.24, 0.8], dist: 26, aim: [-2.6, 2.7, 0] },
     },
     showQR: () => false,
+    anchor: (T) => V(ballX(T), 0.03, zT),
     // The answer coming back to the phone, during the fourth step of the walkthrough.
     signal(s) {
       if (s.T <= 4.02 || s.T >= 4.98 || s.ride.station !== 0) return null;
@@ -825,11 +827,12 @@ function drawReceipt(c, p, images) {
   });
 }
 function buildPrinter(ctx) {
-  const W = 6.2;
+  const W = ctx.stride;
   const H = 2.6;
   const wave = (x) => Math.sin(x * 0.36) * 0.5;
   const clip = new THREE.Plane(V(-1, 0, 0), 0);
-  const total = ctx.projects.length;
+  const total = ctx.all.length;
+  const numberOf = (p) => ctx.all.indexOf(p) + 1;
   const strip = (x0, draw) => {
     const canvas = document.createElement('canvas');
     canvas.width = 1240;
@@ -855,11 +858,10 @@ function buildPrinter(ctx) {
     };
     return paint;
   };
-  // Blank paper, a header, the request's receipt, then a ticket for each project.
-  for (const k of [4, 3]) strip(-k * W, (c) => (c.fillStyle = PAPER) && c.fillRect(0, 0, 1500, 600))();
-  strip(-2 * W, (c) => {
-    c.fillStyle = PAPER;
-    c.fillRect(0, 0, 1500, 600);
+  // Blank paper, a header, the request's receipt if this printer tells it, then a ticket for each project.
+  const blank = (c) => (c.fillStyle = PAPER) && c.fillRect(0, 0, 1500, 600);
+  const header = (c) => {
+    blank(c);
     c.fillStyle = '#0c0c0b';
     c.textBaseline = 'alphabetic';
     display(c, 150);
@@ -868,14 +870,21 @@ function buildPrinter(ctx) {
     c.fillStyle = '#6e6d68';
     c.fillText('EVERY PROJECT IS A TICKET. SCROLL TO PRINT.', 66, 370);
     c.fillText('JISHAD PUKKUNNUMMAL — FULL-STACK SOFTWARE ENGINEER', 66, 410);
-  })();
-  const receipt = strip(-W, drawReceipt);
-  receipt(ctx.demo, []);
-  Promise.all([ctx.want(ctx.demo.demo.record), ctx.want(ctx.demo.demo.history)]).then((imgs) => receipt(ctx.demo, imgs));
+  };
+  if (ctx.hasDemo) {
+    for (const k of [4, 3]) strip(-k * W, blank)();
+    strip(-2 * W, header)();
+    const receipt = strip(-W, drawReceipt);
+    receipt(ctx.demo, []);
+    Promise.all([ctx.want(ctx.demo.demo.record), ctx.want(ctx.demo.demo.history)]).then((imgs) => receipt(ctx.demo, imgs));
+  } else {
+    strip(-2 * W, blank)();
+    strip(-W, header)();
+  }
   ctx.projects.forEach((p, i) => {
     const paint = strip(i * W, drawTicket);
-    paint(p, i + 1, total, null);
-    ctx.want(p.screen ?? p.phoneScreen).then((img) => img && paint(p, i + 1, total, img));
+    paint(p, numberOf(p), total, null);
+    ctx.want(p.screen ?? p.phoneScreen).then((img) => img && paint(p, numberOf(p), total, img));
   });
 
   const printer = new THREE.Group();
@@ -895,7 +904,6 @@ function buildPrinter(ctx) {
   ctx.rig.add(printer);
 
   return {
-    stride: W,
     names: null,
     namesInScene: true,
     railZ: 1.7,
@@ -913,12 +921,12 @@ function buildPrinter(ctx) {
     rideX: (T, ride) => (T >= 6 ? ride.x : T < 1 ? lerp(-W - 1.7, -W, ease(T)) : T < 2 ? -W * (1 - 0.22 * ease(T - 1)) : -W * (0.78 - 0.195 * (T - 2))),
     update(s) {
       const x = s.ride.x;
-      clip.constant = x;
+      clip.constant = x + ctx.x0;
       ctx.rig.position.z = wave(x);
       ctx.rig.rotation.y = -Math.atan(0.18 * Math.cos(x * 0.36));
       const printing = Math.abs(x - (s.lastX ?? x)) > 0.0005;
       led.material.opacity = printing ? 0.55 + 0.45 * Math.sin(performance.now() / 70) : 1;
-      const label = s.what.kind === 'project' ? `PRINTING ${two(s.ride.station)} / ${two(total)}` : s.inHero ? 'READY' : 'REQUEST LOG';
+      const label = s.what.kind === 'project' ? `PRINTING ${two(numberOf(s.what.project))} / ${two(total)}` : s.inHero ? 'READY' : 'REQUEST LOG';
       plate.userData.draw(label, (c, Wd, Hd) => {
         mono(c, 40);
         c.textBaseline = 'middle';
@@ -931,8 +939,8 @@ function buildPrinter(ctx) {
 
 // ---------- 5. Gallery corridor: every project hangs in a row, and the camera walks past ----------
 function buildGallery(ctx) {
-  const STRIDE = 10.5;
-  const K = 1.15;
+  const STRIDE = ctx.stride;
+  const grand = ctx.projects.some((p) => p.featured);
   const wire = dark('#3a3935', 0.4, 0.6);
   const hang = (device, x, y, scale) => {
     device.group.children[0].castShadow = true;
@@ -955,12 +963,15 @@ function buildGallery(ctx) {
     ctx.scene.add(mirror);
     return mirror;
   };
+  // Signs that never change still have to be drawn again once the fonts arrive.
+  const fixed = [];
   const panels = ctx.projects.map((p, i) => {
     const x = STRIDE * (i + 1) + 1.3;
     const tall = !p.screen && p.phoneScreen;
-    const device = makeDevice(tall ? PHONE : { ...BROWSER, px: [1050, 660] }, dark('#151413', 0.5, 0.3), ctx.aniso);
-    const scale = tall ? 1.12 : K;
-    const y = tall ? 3.1 : 2.95;
+    const device = makeDevice(tall ? PHONE : { ...BROWSER, px: p.featured ? [1400, 880] : [1050, 660] }, dark('#151413', 0.5, 0.3), ctx.aniso);
+    // A featured project gets a larger screen, and its facts on a column of plates beside it.
+    const scale = tall ? 1.12 : p.featured ? 1.5 : 1.15;
+    const y = tall ? 3.1 : p.featured ? 3.8 : 2.95;
     const mirror = hang(device, x, y, scale);
     if (tall) ctx.want(p.phoneScreen).then((img) => paintPhone(device, img, p.phoneHasStatusBar));
     else {
@@ -968,54 +979,91 @@ function buildGallery(ctx) {
       ctx.want(p.screen).then((img) => img && paintBrowser(device, p, img, false));
     }
     const strip = sign(5.0, 0.4);
-    strip.position.set(x, 1.0, -0.58);
+    strip.scale.setScalar(p.featured ? 1.2 : 1);
+    strip.position.set(x, y - (device.spec.h * scale) / 2 - (p.featured ? 0.42 : 0.37), -0.58);
     ctx.scene.add(strip);
-    return { p, x, device, mirror, strip, lit: '' };
-  });
-  // The first room is the request: a phone and three cards, lit one by one.
-  const spots = { mobile: -3.6, api: -1.0, data: 1.2, release: 3.4 };
-  const demoPhone = makeDevice(PHONE, dark('#141413', 0.36, 0.6), ctx.aniso);
-  const demoMirror = hang(demoPhone, spots.mobile, 3.0, 1.05);
-  const cards = ['api', 'data', 'release'].map((k) => {
-    const g = new THREE.Group();
-    const w = 1.9;
-    const h = 3.1;
-    const glass = new THREE.Mesh(new THREE.ShapeGeometry(roundedRect(w, h, 0.12), 12), new THREE.MeshPhysicalMaterial({ color: '#1c1b19', roughness: 0.2, transparent: true, opacity: 0.6, side: THREE.DoubleSide }));
-    const drawing = sign(w, h, 220);
-    drawing.position.z = 0.004;
-    g.add(glass, drawing);
-    g.position.set(spots[k], 3.0, -0.6);
-    ctx.scene.add(g);
-    for (const dx of [-0.6, 0.6]) {
-      const wr = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 12, 6), wire);
-      wr.position.set(spots[k] + dx, 3.0 + h / 2 + 6, -0.6);
-      ctx.scene.add(wr);
+    if (p.featured) {
+      const px = x + (BROWSER.w * scale) / 2 + 1.8;
+      const top = y + (BROWSER.h * scale) / 2 - 0.36;
+      p.facts.forEach((fact, j) => {
+        const plate = box(3.0, 0.62, 0.04, dark('#24231f', 0.6, 0.1), 0.012);
+        plate.position.set(px, top - j * 0.86, -0.6);
+        const text = sign(2.9, 0.54, 280);
+        text.position.set(px, top - j * 0.86, -0.575);
+        ctx.scene.add(plate, text);
+        fixed.push([text, (c, W, H) => {
+          c.textBaseline = 'middle';
+          mono(c, 46);
+          c.fillStyle = AMBER;
+          c.fillText(`(${two(j + 1)})`, 16, H / 2 + 4);
+          c.fillStyle = PAPER;
+          c.fillText(fact.toUpperCase(), 16 + c.measureText('(00) ').width, H / 2 + 4);
+        }]);
+      });
+      for (const dx of [-1.35, 1.35]) {
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 12 + p.facts.length, 6), wire);
+        w.position.set(px + dx, top + 6 - p.facts.length * 0.43 + 0.3, -0.62);
+        ctx.scene.add(w);
+      }
     }
-    return { key: k, glass, drawing };
+    return { p, x, device, mirror, strip };
   });
+  // In a gallery that also tells the request, the first room is a phone and three cards, lit one by one.
+  const spots = { mobile: -3.6, api: -1.0, data: 1.2, release: 3.4 };
+  let room = null;
+  if (ctx.hasRoom) {
+    const phone = makeDevice(PHONE, dark('#141413', 0.36, 0.6), ctx.aniso);
+    const mirror = hang(phone, spots.mobile, 3.0, 1.05);
+    const cards = ['api', 'data', 'release'].map((k) => {
+      const g = new THREE.Group();
+      const w = 1.9;
+      const h = 3.1;
+      const glass = new THREE.Mesh(new THREE.ShapeGeometry(roundedRect(w, h, 0.12), 12), new THREE.MeshPhysicalMaterial({ color: '#1c1b19', roughness: 0.2, transparent: true, opacity: 0.6, side: THREE.DoubleSide }));
+      const drawing = sign(w, h, 220);
+      drawing.position.z = 0.004;
+      g.add(glass, drawing);
+      g.position.set(spots[k], 3.0, -0.6);
+      ctx.scene.add(g);
+      for (const dx of [-0.6, 0.6]) {
+        const wr = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 12, 6), wire);
+        wr.position.set(spots[k] + dx, 3.0 + h / 2 + 6, -0.6);
+        ctx.scene.add(wr);
+      }
+      return { key: k, glass, drawing };
+    });
+    room = { phone, mirror, cards };
+  }
   const lamp = new THREE.PointLight('#f1ead8', 8, 9, 1.6);
   ctx.scene.add(lamp);
   const railZ = 1.7;
   const floorAt = (x) => V(x, 0.03, railZ);
 
   return {
-    stride: STRIDE,
-    names: { offset: -5.7, width: 4.4, z: 0.6 },
+    names: grand ? { offset: -7.4, width: 5.2, z: 0.6 } : { offset: -5.7, width: 4.4, z: 0.6 },
     railZ,
     railDot: 1.3,
     railStart: spots.mobile,
-    path: { parent: ctx.scene, points: [floorAt(spots.mobile), floorAt(spots.api), floorAt(spots.data), floorAt(spots.release)], at: { api: 1, data: 2 }, flat: true },
+    path: room ? { parent: ctx.scene, points: [floorAt(spots.mobile), floorAt(spots.api), floorAt(spots.data), floorAt(spots.release)], at: { api: 1, data: 2 }, flat: true } : null,
     poses: {
       hero: { dir: [-0.3, 0.12, 0.95], dist: 26.5, aim: [-0.2, 4.4, 0] },
       demo: { dir: [-0.2, 0.1, 0.97], dist: 21.5, aim: [-1.9, 2.35, 0] },
       close: { dir: [-0.12, 0.1, 0.99], dist: 19, aim: [-1.6, 2.4, 0] },
-      ride: { dir: [-0.34, 0.1, 0.93], dist: 21, aim: [1.0, 2.25, 0] },
-      rideB: { dir: [-0.24, 0.11, 0.96], dist: 21.5, aim: [0.9, 2.25, 0] },
-      outro: { dir: [-0.3, 0.12, 0.95], dist: 21.5, aim: [1.0, 2.3, 0] },
+      ...(grand
+        ? {
+            ride: { dir: [-0.3, 0.1, 0.95], dist: 27, aim: [0.7, 3.2, 0] },
+            rideB: { dir: [-0.22, 0.11, 0.97], dist: 27, aim: [0.65, 3.2, 0] },
+            outro: { dir: [-0.3, 0.12, 0.95], dist: 27, aim: [0.7, 3.2, 0] },
+          }
+        : {
+            ride: { dir: [-0.34, 0.1, 0.93], dist: 21, aim: [1.0, 2.25, 0] },
+            rideB: { dir: [-0.24, 0.11, 0.96], dist: 21.5, aim: [0.9, 2.25, 0] },
+            outro: { dir: [-0.3, 0.12, 0.95], dist: 21.5, aim: [1.0, 2.3, 0] },
+          }),
     },
     showQR: () => false,
     update(s) {
       const x = s.ride.x;
+      for (const [text, draw] of fixed) text.userData.draw('fixed', draw);
       for (const panel of panels) {
         const near = 1 - ease(span(0.22, 0.8, Math.abs(x + 1.3 - panel.x) / STRIDE));
         const b = lerp(0.26, 1, near);
@@ -1036,14 +1084,17 @@ function buildGallery(ctx) {
           }
         });
       }
+      lamp.position.set(s.dotX ?? x + 1.3, 1.7, 1.5);
+      lamp.color.copy(s.tint);
+      if (!room) return;
       // The request's own room.
-      const room = s.ride.station === 0;
+      const inRoom = s.ride.station === 0;
       const onPhone = s.inHero || s.lit.has('mobile');
-      demoPhone.group.children[1].material.color.setScalar(room ? (onPhone ? 1 : 0.5) : 0.26);
-      demoMirror.material.opacity = room ? 0.12 : 0.04;
-      ctx.syncDemoPhone(s, demoPhone);
-      for (const card of cards) {
-        const on = (s.inHero || s.lit.has(card.key)) && room;
+      room.phone.group.children[1].material.color.setScalar(inRoom ? (onPhone ? 1 : 0.5) : 0.26);
+      room.mirror.material.opacity = inRoom ? 0.12 : 0.04;
+      ctx.syncDemoPhone(s, room.phone);
+      for (const card of room.cards) {
+        const on = (s.inHero || s.lit.has(card.key)) && inRoom;
         card.glass.material.color.set(on ? '#3a3020' : '#1c1b19');
         card.drawing.userData.draw(`${on}`, (c, W, H) => {
           c.strokeStyle = on ? AMBER : '#6b6a65';
@@ -1071,80 +1122,71 @@ function buildGallery(ctx) {
           }
         });
       }
-      lamp.position.set(s.dotX ?? x + 1.3, 1.7, 1.5);
-      lamp.color.copy(s.tint);
     },
   };
 }
 
 const BUILD = { devices: buildDevices, ball: buildBall, printer: buildPrinter, phone: buildPhone, gallery: buildGallery };
 
+// How much floor an act needs, measured from its own origin.
+function extentOf(spec) {
+  const n = spec.projects.length;
+  const opens = spec.hero || spec.demo; // it shows something at its origin, before its first project
+  switch (spec.kind) {
+    case 'gallery': {
+      const stride = spec.projects.some((p) => p.featured) ? 19 : 10.5;
+      return { stride, lo: opens ? -7 : stride - 6, hi: n * stride + 9 };
+    }
+    case 'ball':
+      return { stride: 22, lo: opens ? -26 : 7, hi: n * 22 + 18 };
+    case 'printer':
+      return { stride: 6.2, lo: opens ? -25.8 : -13.4, hi: n * 6.2 + 4 };
+    default:
+      return { stride: 15, lo: opens ? -10 : 5, hi: n * 15 + 9 };
+  }
+}
+
 // =====================================================================================
-// The engine
+// An act: one centrepiece and the projects it shows, on its own stretch of floor.
+// Inside an act time runs the same way whatever surrounds it: 0 is the opening, 1 to 6
+// the request walkthrough, 7 onwards one per project, then the close. An act is only
+// ever shown the part of that it was given.
 // =====================================================================================
-export function createScene(canvas, { kind = 'devices', layerNames, projects, demo, hero, timeline }) {
-  const { firstStop, outroAt } = timeline;
+function makeAct(W, spec, x0) {
+  const { kind, projects, ext } = spec;
+  const STRIDE = ext.stride;
   const stops = projects.length;
-  const camera = new THREE.PerspectiveCamera(22, 1, 1, 160);
-  const view = { w: 1, h: 1, wide: true };
-  const stage = createStage(canvas, {
-    onResize(w, h) {
-      view.w = w;
-      view.h = h;
-      view.wide = w / h > 1.05;
-      camera.aspect = w / h;
-      // Wide screens keep the left for text; tall screens keep the lower half for it.
-      if (view.wide) camera.setViewOffset(w, h, -w * 0.07, -h * 0.02, w, h);
-      else camera.setViewOffset(w, h, 0, h * 0.17, w, h);
-      camera.updateProjectionMatrix();
-    },
-  });
-  if (!stage) return null;
-  const { renderer } = stage;
-  const still = prefersReducedMotion();
-  renderer.toneMapping = THREE.AgXToneMapping;
-  renderer.toneMappingExposure = 1.0;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
-  renderer.localClippingEnabled = true;
-  renderer.setClearColor(0x000000, 0);
+  const firstStop = 7;
+  const outroAt = firstStop + stops;
+  const firstT = spec.hero ? 0 : spec.demo ? 1 : firstStop;
+  const lastT = spec.outro ? outroAt : stops ? outroAt - 1 : spec.demo ? 6 : 0;
+  const { want, hero, demo, view } = W;
 
-  const scene = new THREE.Scene();
-  const hemi = new THREE.HemisphereLight('#fff4e6', '#0c0c0b', 0.32);
-  // The key light is a studio spot that travels with the centrepiece, so the floor falls away into the dark.
-  const key = new THREE.SpotLight('#ffddb5', 700, 70, 0.6, 0.95, 2);
-  key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
-  key.shadow.radius = 5;
-  key.shadow.bias = -0.0015;
-  key.shadow.normalBias = 0.04;
-  key.shadow.camera.near = 4;
-  key.shadow.camera.far = 44;
-  const fill = new THREE.DirectionalLight('#dfe8ff', 0.45);
-  const back = new THREE.DirectionalLight('#ffe6c4', 0.7);
-  scene.add(hemi, key, key.target, fill, fill.target, back, back.target);
-
-  const images = new Map();
-  const want = (src) => {
-    if (!src) return Promise.resolve(null);
-    if (!images.has(src)) images.set(src, loadImage(src));
-    return images.get(src);
-  };
-  const live = { T: 0, target: 0, ptrX: 0, ptrY: 0, screens: '', demoScreen: '', qr: null, sunSide: -0.4, lastX: 0, hidden: new Set() };
-  let paintToken = 0;
-  let onDrawn = null;
-
+  const group = new THREE.Group();
+  group.position.x = x0;
+  W.scene.add(group);
+  group.updateMatrixWorld(true);
   const rig = new THREE.Group();
-  scene.add(rig);
+  group.add(rig);
+  const live = { screens: '', demoScreen: '', qr: null, lastX: 0 };
+  let paintToken = 0;
   const ctx = {
-    scene,
+    scene: group,
+    world: W.scene,
     rig,
     projects,
+    all: W.all,
     demo,
     hero,
-    layerNames,
+    layerNames: W.layerNames,
     want,
-    aniso: renderer.capabilities.getMaxAnisotropy(),
+    aniso: W.aniso,
+    x0,
+    lo: ext.lo,
+    hi: ext.hi,
+    stride: STRIDE,
+    hasRoom: !!(spec.hero || spec.demo),
+    hasDemo: !!spec.demo,
     // Paints a phone and a browser with whatever the current moment calls for, once per change.
     syncScreens(s, phone, browser) {
       const what = s.what;
@@ -1170,7 +1212,6 @@ export function createScene(canvas, { kind = 'devices', layerNames, projects, de
           paintPhone(phone, a, p.phoneHasStatusBar);
           paintBrowser(browser, p, b);
         }
-        onDrawn?.();
       })();
     },
     // The gallery's first room keeps one phone for the request, whatever project is in view.
@@ -1178,94 +1219,12 @@ export function createScene(canvas, { kind = 'devices', layerNames, projects, de
       const k = s.T >= 4.55 ? 'history' : 'record';
       if (k === live.demoScreen) return;
       live.demoScreen = k;
-      want(demo.demo[k]).then((img) => {
-        paintPhone(phone, img, false);
-        onDrawn?.();
-      });
+      want(demo.demo[k]).then((img) => paintPhone(phone, img, false));
     },
   };
   const R = BUILD[kind](ctx);
-  const STRIDE = R.stride ?? 15;
-
-  // ---------- Floor, rail and project names ----------
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(STRIDE * stops + 140, 44),
-    new THREE.MeshStandardMaterial({
-      color: '#161514',
-      roughness: 0.78,
-      metalness: 0.05,
-      transparent: true,
-      opacity: 0.9,
-      depthWrite: false,
-      alphaMap: gradientTexture([[0, '#000'], [0.3, '#fff'], [0.72, '#fff'], [1, '#000']], false),
-    }),
-  );
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.set((STRIDE * stops) / 2, 0, 0);
-  floor.receiveShadow = true;
-  floor.renderOrder = 2;
-  scene.add(floor);
-
-  const hasRail = R.railZ != null;
-  const railDot = R.railDot ?? (R.path ? R.path.points[R.path.points.length - 1].x : 0);
-  const railStart = R.railStart ?? railDot;
-  let railLit = null;
-  if (hasRail) {
-    const dim = new THREE.Mesh(new THREE.BoxGeometry(STRIDE * stops + 80, 0.012, 0.03), glow(AMBER, { transparent: true, opacity: 0.2 }));
-    dim.position.set((STRIDE * stops) / 2, 0.012, R.railZ);
-    railLit = new THREE.Mesh(new THREE.BoxGeometry(1, 0.016, 0.045), glow());
-    scene.add(dim, railLit);
-    const n = Math.floor((STRIDE * stops + 60) / 1.5);
-    const ticks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.02, 0.008, 0.2), new THREE.MeshBasicMaterial({ color: '#55544f', toneMapped: false }), n);
-    const m4 = new THREE.Matrix4();
-    for (let i = 0; i < n; i++) ticks.setMatrixAt(i, m4.makeTranslation(-30 + i * 1.5, 0.008, R.railZ + 0.32));
-    scene.add(ticks);
-  }
-  const names = R.names
-    ? projects.map((p, i) => {
-        const name = makeName(p.mark ?? p.name, R.names.width);
-        name.station = STRIDE * (i + 1);
-        name.group.position.set(name.station + R.names.offset, 0, R.names.z);
-        scene.add(name.group);
-        return name;
-      })
-    : [];
-
-  // The request's path through the centrepiece, and the trail it leaves.
-  let path = null;
-  let trail = null;
-  let AT = null;
-  if (R.path) {
-    path = new THREE.CurvePath();
-    const pts = R.path.points;
-    for (let i = 0; i < pts.length - 1; i++) path.add(new THREE.LineCurve3(pts[i], pts[i + 1]));
-    const lengths = path.getCurveLengths();
-    const total = lengths[lengths.length - 1];
-    AT = { phone: 0, api: lengths[R.path.at.api - 1] / total, data: lengths[R.path.at.data - 1] / total, end: 1 };
-    const geo = new THREE.TubeGeometry(path, 220, 0.024, 8, false);
-    trail = new THREE.Mesh(geo, glow());
-    trail.userData.count = geo.index.count;
-    geo.setDrawRange(0, 0);
-    R.path.parent.add(trail);
-  }
-  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.07, 20, 14), glow('#fff3cf'));
-  const halo = new THREE.Sprite(
-    new THREE.SpriteMaterial({
-      map: gradientTexture([[0, 'rgba(255,236,170,0.95)'], [0.25, 'rgba(255,186,25,0.5)'], [1, 'rgba(255,186,25,0)']]),
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      depthTest: false,
-      toneMapped: false,
-    }),
-  );
-  const signalLight = new THREE.PointLight(AMBER, 0, 3.4, 1.4);
-  const signal = new THREE.Group();
-  signal.add(dot, halo, signalLight);
-  signal.visible = false;
-  scene.add(signal);
 
   // ---------- Timeline ----------
-  // `T` counts panels: 0 is the opening, then the request walkthrough, then one per project, then the close.
   const P = R.poses;
   const KEYS = [
     [0, P.hero],
@@ -1294,11 +1253,76 @@ export function createScene(canvas, { kind = 'devices', layerNames, projects, de
   // The ride: hold at a project, then travel to the next. Returns how far along, and which project is "on".
   function rideAt(T) {
     const g = T - (firstStop - 1) - 0.2;
-    if (g <= 0) return { x: 0, station: 0, p: 0 };
+    if (g <= 0 || !stops) return { x: 0, station: 0, p: 0 };
     const leg = Math.min(Math.floor(g), stops - 1);
     const p = clamp((g - leg) / 0.6, 0, 1);
     return { x: STRIDE * (leg + ease(p)), station: p < 0.5 ? leg : leg + 1, p };
   }
+  const xAt = (T) => {
+    const r = rideAt(T);
+    return R.rideX ? R.rideX(T, r) : r.x;
+  };
+
+  // ---------- Rail and project names ----------
+  const hasRail = R.railZ != null;
+  const railDot = R.railDot ?? (R.path ? R.path.points[R.path.points.length - 1].x : 0);
+  const entryX = xAt(firstT) + railDot;
+  const exitX = xAt(lastT) + railDot;
+  const railStart = ctx.hasRoom ? (R.railStart ?? railDot) : entryX;
+  let railLit = null;
+  if (hasRail) {
+    // The rail runs on past the first and last acts, and stops where a bridge to the next act takes over.
+    const from = spec.first ? ext.lo - 30 : Math.min(railStart, entryX);
+    const to = spec.last ? ext.hi + 30 : exitX;
+    const dim = new THREE.Mesh(new THREE.BoxGeometry(to - from, 0.012, 0.03), glow(AMBER, { transparent: true, opacity: 0.2 }));
+    dim.position.set((from + to) / 2, 0.012, R.railZ);
+    railLit = new THREE.Mesh(new THREE.BoxGeometry(1, 0.016, 0.045), glow());
+    railLit.visible = false;
+    group.add(dim, railLit);
+    const n = Math.max(1, Math.floor((to - from) / 1.5));
+    const ticks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.02, 0.008, 0.2), new THREE.MeshBasicMaterial({ color: '#55544f', toneMapped: false }), n);
+    const m4 = new THREE.Matrix4();
+    for (let i = 0; i < n; i++) ticks.setMatrixAt(i, m4.makeTranslation(from + i * 1.5, 0.008, R.railZ + 0.32));
+    group.add(ticks);
+  }
+  const names = R.names
+    ? projects.map((p, i) => {
+        const name = makeName(p.mark ?? p.name, R.names.width);
+        name.id = p.id;
+        name.station = STRIDE * (i + 1);
+        name.group.position.set(name.station + R.names.offset, 0, R.names.z);
+        group.add(name.group);
+        return name;
+      })
+    : [];
+
+  // The request's path through the centrepiece, and the trail it leaves.
+  let path = null;
+  let trail = null;
+  let AT = null;
+  if (R.path) {
+    path = new THREE.CurvePath();
+    const pts = R.path.points;
+    for (let i = 0; i < pts.length - 1; i++) path.add(new THREE.LineCurve3(pts[i], pts[i + 1]));
+    const lengths = path.getCurveLengths();
+    const total = lengths[lengths.length - 1];
+    AT = { phone: 0, api: lengths[R.path.at.api - 1] / total, data: lengths[R.path.at.data - 1] / total, end: 1 };
+    const geo = new THREE.TubeGeometry(path, 220, 0.024, 8, false);
+    trail = new THREE.Mesh(geo, glow());
+    trail.userData.count = geo.index.count;
+    geo.setDrawRange(0, 0);
+    R.path.parent.add(trail);
+  }
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.07, 20, 14), glow('#fff3cf'));
+  const halo = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: W.haloMap, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, toneMapped: false }),
+  );
+  const signalLight = new THREE.PointLight(AMBER, 0, 3.4, 1.4);
+  const signal = new THREE.Group();
+  signal.add(dot, halo, signalLight);
+  signal.visible = false;
+  group.add(signal);
+
   // The signal's place on its path while the walkthrough is scrubbed.
   const SIGNAL = AT
     ? [
@@ -1320,46 +1344,18 @@ export function createScene(canvas, { kind = 'devices', layerNames, projects, de
   }
   const reachAt = (T) => (T <= 4 ? signalAt(T) : T <= 5 ? AT.data : Math.max(AT.data, signalAt(T)));
 
-  // ---------- Sharjah daylight ----------
-  // `hour` is local time in the UAE. The studio key warms towards sunset and cools after dark.
-  function setHour(hour) {
-    const day = clamp((hour - 6.2) / 12.2, 0, 1);
-    const up = Math.sin(day * Math.PI);
-    const isDay = hour > 6.2 && hour < 18.4;
-    if (isDay) {
-      key.color.copy(new THREE.Color('#ffb777').lerp(new THREE.Color('#ffe6c9'), clamp(up * 1.5, 0, 1)));
-      key.intensity = 560 + up * 200;
-      fill.color.set('#dfe8ff');
-    } else {
-      key.color.set('#c9d6ff');
-      key.intensity = 470;
-      fill.color.set('#a9bbff');
-    }
-    live.sunSide = isDay ? -Math.cos(day * Math.PI) : -0.7;
-    return { isDay, warm: isDay ? 1 - clamp(up * 1.5, 0, 1) : 0 };
-  }
-  setHour(13);
-
   // ---------- Frame ----------
   const tmp = V(0, 0, 0);
   const camDir = V(0, 0, 0);
+  const camLocal = V(0, 4, 20);
   const warmWhite = new THREE.Color('#ffe9cf');
-  let slow = 0;
-  let drawn = 0;
-  let quality = 0;
-  const caps = [2, 1.5, 1.1];
+  const out = { cam: V(0, 0, 0), aim: V(0, 0, 0), focus: 0 };
 
-  function frame(dt) {
-    live.T = still ? live.target : damp(live.T, live.target, 7, dt);
-    const T = live.T;
+  // Moves everything in the act to where it belongs at time `T`, and says where the camera should stand.
+  function frame(T, dt, opts = {}) {
+    const still = W.still;
     const ride = rideAt(T);
-    if (R.rideX) {
-      ride.x = R.rideX(T, ride);
-      if (R.linear) {
-        ride.station = clamp(Math.round(ride.x / STRIDE), 0, stops);
-        ride.p = 0;
-      }
-    }
+    if (R.rideX) ride.x = R.rideX(T, ride);
     const travel = ride.p > 0 && ride.p < 1 ? Math.sin(Math.PI * ride.p) : 0;
     const inHero = T < 0.5;
     const closing = T > outroAt - 0.45;
@@ -1393,7 +1389,7 @@ export function createScene(canvas, { kind = 'devices', layerNames, projects, de
       lit,
       tools,
       what,
-      camera,
+      camera: { position: camLocal },
       view,
       qr: live.qr,
       lastX: live.lastX,
@@ -1402,7 +1398,7 @@ export function createScene(canvas, { kind = 'devices', layerNames, projects, de
       showBrowser: what.kind === 'hero' || (what.kind === 'project' && project.device !== 'phone'),
       tint: what.kind === 'project' ? oklch(0.82, 0.1, project.hue) : warmWhite,
     };
-    if (!R.fixed) rig.position.x = ride.x;
+    rig.position.x = ride.x;
 
     // The signal: scrubbed along its path during the walkthrough, then running the floor rail.
     let shown = false;
@@ -1412,14 +1408,14 @@ export function createScene(canvas, { kind = 'devices', layerNames, projects, de
       shown = true;
     } else if (path && T > 1.55 && T <= 6.02 && !project) {
       path.getPointAt(clamp(signalAt(T), 0, 1), tmp);
-      R.path.parent.localToWorld(tmp);
+      group.worldToLocal(R.path.parent.localToWorld(tmp));
       signal.position.copy(tmp);
       shown = true;
     } else if (hasRail && T > (path ? 6 : 0.6) && !closing) {
       signal.position.set(ride.x + railDot, 0.05, R.railZ);
       shown = true;
     }
-    signal.visible = shown;
+    signal.visible = shown && opts.signal !== false;
     s.dotX = shown ? signal.position.x : null;
     if (trail) {
       trail.visible = T > 1.55 && !project && T < firstStop - 0.7;
@@ -1444,32 +1440,245 @@ export function createScene(canvas, { kind = 'devices', layerNames, projects, de
     live.lastX = ride.x;
 
     // Project names fade in as the centrepiece nears their station. Phones are too narrow for them.
-    for (const [i, n] of names.entries()) {
+    for (const n of names) {
       const near = 1 - span(STRIDE * 0.5, STRIDE * 0.92, Math.abs(ride.x - n.station));
-      const o = view.wide && !live.hidden.has(i) && T > firstStop - 0.75 && !closing ? near : 0;
+      const o = view.wide && !W.hidden.has(n.id) && T > firstStop - 0.75 && !closing ? near : 0;
       n.material.opacity = o;
       n.mirror.opacity = o * 0.1;
       n.group.visible = o > 0.01;
     }
 
-    // Lights and camera travel too. While the centrepiece moves, the camera hangs back and then catches up.
+    // Where the camera stands. While the centrepiece moves, it hangs back and then catches up.
     poseAt(T);
-    const far = clamp(1.32 / camera.aspect, 1, 2.5);
+    const far = clamp(1.32 / W.camera.aspect, 1, 2.5);
     camDir.copy(pose.dir).multiplyScalar(pose.dist * far + travel * 1.6);
     tmp.set(ride.x - travel * 1.9 + pose.aim.x, pose.aim.y, pose.aim.z);
-    camera.position.copy(tmp).add(camDir);
+    camLocal.copy(tmp).add(camDir);
+    out.cam.copy(camLocal);
+    out.cam.x += x0;
+    out.aim.copy(tmp);
+    out.aim.x += x0;
+    out.focus = x0 + ride.x + pose.aim.x * 0.5;
+    return out;
+  }
+
+  return {
+    kind,
+    spec,
+    group,
+    R,
+    live,
+    x0,
+    ext,
+    frame,
+    names,
+    // Where the request is on the floor at time `T`, in the world. The bridges between acts meet here.
+    anchor(T) {
+      const a = R.anchor?.(T) ?? V(xAt(T) + railDot, 0.03, R.railZ ?? 2);
+      a.x += x0;
+      return a;
+    },
+    nameMode: R.names ? 'floor' : R.namesInScene ? 'own' : 'none',
+  };
+}
+
+// =====================================================================================
+// The world: one floor, one camera and one set of lights, with the acts laid out along it.
+// =====================================================================================
+const GAP = 14;
+
+export function createScene(canvas, { acts: specs, beats, layerNames, projects: all, demo, hero }) {
+  const camera = new THREE.PerspectiveCamera(22, 1, 1, 220);
+  const view = { w: 1, h: 1, wide: true };
+  const stage = createStage(canvas, {
+    onResize(w, h) {
+      view.w = w;
+      view.h = h;
+      view.wide = w / h > 1.05;
+      camera.aspect = w / h;
+      // Wide screens keep the left for text; tall screens keep the lower half for it.
+      if (view.wide) camera.setViewOffset(w, h, -w * 0.07, -h * 0.02, w, h);
+      else camera.setViewOffset(w, h, 0, h * 0.17, w, h);
+      camera.updateProjectionMatrix();
+    },
+  });
+  if (!stage) return null;
+  const { renderer } = stage;
+  const still = prefersReducedMotion();
+  renderer.toneMapping = THREE.AgXToneMapping;
+  renderer.toneMappingExposure = 1.0;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.localClippingEnabled = true;
+  renderer.setClearColor(0x000000, 0);
+
+  const scene = new THREE.Scene();
+  const hemi = new THREE.HemisphereLight('#fff4e6', '#0c0c0b', 0.32);
+  // The key light is a studio spot that travels with the camera, so the floor falls away into the dark.
+  const key = new THREE.SpotLight('#ffddb5', 700, 70, 0.6, 0.95, 2);
+  key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.radius = 5;
+  key.shadow.bias = -0.0015;
+  key.shadow.normalBias = 0.04;
+  key.shadow.camera.near = 4;
+  key.shadow.camera.far = 44;
+  const fill = new THREE.DirectionalLight('#dfe8ff', 0.45);
+  const back = new THREE.DirectionalLight('#ffe6c4', 0.7);
+  scene.add(hemi, key, key.target, fill, fill.target, back, back.target);
+
+  const images = new Map();
+  const want = (src) => {
+    if (!src) return Promise.resolve(null);
+    if (!images.has(src)) images.set(src, loadImage(src));
+    return images.get(src);
+  };
+  const live = { T: 0, target: 0, ptrX: 0, ptrY: 0, sunSide: -0.4 };
+  let onDrawn = null;
+  const haloMap = gradientTexture([[0, 'rgba(255,236,170,0.95)'], [0.25, 'rgba(255,186,25,0.5)'], [1, 'rgba(255,186,25,0)']]);
+  const W = { scene, camera, view, want, hero, demo, layerNames, all, still, haloMap, aniso: renderer.capabilities.getMaxAnisotropy(), hidden: new Set() };
+
+  // Lay the acts out left to right, each on its own stretch of floor.
+  let cursor = 0;
+  const acts = specs.map((spec, i) => {
+    const ext = extentOf(spec);
+    const x0 = cursor - ext.lo;
+    cursor = x0 + ext.hi + GAP;
+    return makeAct(W, { ...spec, ext, first: i === 0, last: i === specs.length - 1 }, x0);
+  });
+  const worldLo = acts[0].x0 + acts[0].ext.lo;
+  const worldHi = cursor - GAP;
+
+  const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(worldHi - worldLo + 140, 44),
+    new THREE.MeshStandardMaterial({
+      color: '#161514',
+      roughness: 0.78,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+      alphaMap: gradientTexture([[0, '#000'], [0.3, '#fff'], [0.72, '#fff'], [1, '#000']], false),
+    }),
+  );
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set((worldLo + worldHi) / 2, 0, 0);
+  floor.receiveShadow = true;
+  floor.renderOrder = 2;
+  scene.add(floor);
+
+  // Bridges: the request's line across the floor from one act to the next.
+  const bridges = [];
+  for (let j = 0; j < acts.length - 1; j++) {
+    let at = 0;
+    beats.forEach((b, i) => {
+      if (b.act === j) at = i;
+    });
+    const from = acts[j].anchor(beats[at].vt);
+    const to = acts[j + 1].anchor(beats[at + 1].vt);
+    const len = from.distanceTo(to);
+    const turn = -Math.atan2(to.z - from.z, to.x - from.x);
+    const dim = new THREE.Mesh(new THREE.BoxGeometry(len, 0.012, 0.03), glow(AMBER, { transparent: true, opacity: 0.2 }));
+    dim.position.copy(from).lerp(to, 0.5);
+    dim.position.y = 0.012;
+    dim.rotation.y = turn;
+    const lit = new THREE.Mesh(new THREE.BoxGeometry(1, 0.016, 0.045), glow());
+    lit.rotation.y = turn;
+    lit.visible = false;
+    scene.add(dim, lit);
+    bridges.push({ at, from, to, len, lit });
+  }
+  const runner = new THREE.Group();
+  const runnerHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloMap, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, toneMapped: false }));
+  runnerHalo.scale.setScalar(0.9);
+  runner.add(new THREE.Mesh(new THREE.SphereGeometry(0.07, 20, 14), glow('#fff3cf')), runnerHalo, new THREE.PointLight(AMBER, 3, 3.4, 1.4));
+  runner.visible = false;
+  scene.add(runner);
+
+  // ---------- Sharjah daylight ----------
+  // `hour` is local time in the UAE. The studio key warms towards sunset and cools after dark.
+  function setHour(hour) {
+    const day = clamp((hour - 6.2) / 12.2, 0, 1);
+    const up = Math.sin(day * Math.PI);
+    const isDay = hour > 6.2 && hour < 18.4;
+    if (isDay) {
+      key.color.copy(new THREE.Color('#ffb777').lerp(new THREE.Color('#ffe6c9'), clamp(up * 1.5, 0, 1)));
+      key.intensity = 560 + up * 200;
+      fill.color.set('#dfe8ff');
+    } else {
+      key.color.set('#c9d6ff');
+      key.intensity = 470;
+      fill.color.set('#a9bbff');
+    }
+    live.sunSide = isDay ? -Math.cos(day * Math.PI) : -0.7;
+    return { isDay, warm: isDay ? 1 - clamp(up * 1.5, 0, 1) : 0 };
+  }
+  setHour(13);
+
+  // ---------- Frame ----------
+  const cam = V(0, 0, 0);
+  const aim = V(0, 0, 0);
+  let slow = 0;
+  let drawn = 0;
+  let quality = 0;
+  const caps = [2, 1.5, 1.1];
+  const last = beats.length - 1;
+
+  function frame(dt) {
+    live.T = still ? live.target : damp(live.T, live.target, 7, dt);
+    const T = clamp(live.T, 0, last);
+    const i = Math.min(Math.floor(T), last - 1);
+    const k = T - i;
+    const a = beats[i];
+    const b = beats[i + 1];
+    let focus;
+    runner.visible = false;
+    if (a.act === b.act) {
+      // Inside one act: its own time runs with the scroll.
+      const o = acts[a.act].frame(lerp(a.vt, b.vt, k), dt);
+      cam.copy(o.cam);
+      aim.copy(o.aim);
+      focus = o.focus;
+    } else {
+      // Between two acts: each holds still, and the camera crosses the floor from one to the other.
+      const oa = acts[a.act].frame(a.vt, dt, { signal: k < 0.04 });
+      const ob = acts[b.act].frame(b.vt, dt, { signal: k > 0.96 });
+      const e = ease(k);
+      const hop = Math.sin(Math.PI * k);
+      cam.lerpVectors(oa.cam, ob.cam, e);
+      cam.y += hop * 1.4;
+      cam.z += hop * 4.5;
+      aim.lerpVectors(oa.aim, ob.aim, e);
+      focus = lerp(oa.focus, ob.focus, e);
+      const bridge = bridges[a.act];
+      if (bridge && k > 0.04 && k < 0.96) {
+        runner.visible = true;
+        runner.position.copy(bridge.from).lerp(bridge.to, e);
+        runner.position.y = 0.05;
+      }
+    }
+    for (const br of bridges) {
+      const e = ease(clamp(T - br.at, 0, 1));
+      br.lit.visible = e > 0.001;
+      br.lit.scale.x = Math.max(0.001, br.len * e);
+      br.lit.position.copy(br.from).lerp(br.to, e / 2);
+      br.lit.position.y = 0.014;
+    }
+    // Acts far from the camera are not drawn.
+    for (const act of acts) act.group.visible = cam.x > act.x0 + act.ext.lo - 60 && cam.x < act.x0 + act.ext.hi + 60;
+
+    camera.position.copy(cam);
     if (!still) {
       camera.position.x += live.ptrX * 0.7;
       camera.position.y += live.ptrY * 0.35;
     }
-    camera.lookAt(tmp);
-    const fx = ride.x + pose.aim.x * 0.5;
-    key.position.set(fx + live.sunSide * 7, 13, 9.5);
-    key.target.position.set(fx, 2.2, 0);
-    fill.position.set(fx + 9, 5, 6);
-    fill.target.position.set(fx, 2, 0);
-    back.position.set(fx + 4, 6, -9);
-    back.target.position.set(fx, 2, 0);
+    camera.lookAt(aim);
+    key.position.set(focus + live.sunSide * 7, 13, 9.5);
+    key.target.position.set(focus, 2.2, 0);
+    fill.position.set(focus + 9, 5, 6);
+    fill.target.position.set(focus, 2, 0);
+    back.position.set(focus + 4, 6, -9);
+    back.target.position.set(focus, 2, 0);
     renderer.render(scene, camera);
     if ((drawn += 1) === 3) onDrawn?.();
 
@@ -1484,22 +1693,23 @@ export function createScene(canvas, { kind = 'devices', layerNames, projects, de
       if (quality === caps.length - 1) key.castShadow = false;
     }
   }
+
   // The frame loop. It sleeps while the tab is hidden and stops for good when the scene is swapped out.
   const off = new AbortController();
   let alive = true;
   let raf = 0;
-  let last = performance.now();
+  let then = performance.now();
   const tick = (now) => {
     raf = 0;
     if (!alive) return;
-    const dt = Math.min(Math.max((now - last) / 1000, 0), 0.05);
-    last = now;
+    const dt = Math.min(Math.max((now - then) / 1000, 0), 0.05);
+    then = now;
     frame(dt);
     schedule();
   };
   const schedule = () => {
     if (!raf && alive && !document.hidden) {
-      last = performance.now();
+      then = performance.now();
       raf = requestAnimationFrame(tick);
     }
   };
@@ -1521,35 +1731,44 @@ export function createScene(canvas, { kind = 'devices', layerNames, projects, de
   const redraw = () => {
     if (!alive) return;
     scene.traverse((o) => o.userData.reset?.());
-    for (const n of names) drawName(n);
-    live.screens = '';
-    live.demoScreen = '';
+    for (const act of acts) {
+      for (const n of act.names) drawName(n);
+      act.live.screens = '';
+      act.live.demoScreen = '';
+    }
   };
   Promise.all([document.fonts.load(`400 50px ${MONO}`), document.fonts.load(`500 300px ${DISPLAY}`)]).then(redraw, redraw);
   document.fonts?.ready.then(redraw);
 
+  const actOf = (id) => acts.find((act) => act.spec.projects.some((p) => p.id === id));
   return {
-    namesInScene: !!R.names || !!R.namesInScene,
     // How far the page has scrolled, counted in panels.
     setProgress(T) {
       live.target = T;
     },
-    // Shows a QR code on the centrepiece's phone. Returns false if it has no phone to show it on.
+    // Shows a QR code on the phone of the act in view. Returns false if that act has no phone to show it on.
     showQR(qr) {
-      if (qr && !R.showQR()) return false;
-      live.qr = qr;
-      live.screens = '';
+      for (const act of acts) {
+        if (act.live.qr) act.live.screens = '';
+        act.live.qr = null;
+      }
+      if (!qr) return true;
+      const act = acts[beats[Math.round(clamp(live.target, 0, last))].act];
+      if (!act.R.showQR()) return false;
+      act.live.qr = qr;
+      act.live.screens = '';
       return true;
     },
     setHour,
     onDrawn(fn) {
       onDrawn = fn;
     },
+    // How a project's name is shown in 3D: standing on the floor, carried by the centrepiece itself, or not at all.
+    nameMode: (id) => actOf(id)?.nameMode ?? 'none',
     // Projects whose text runs too long for the name to stand beside it: the page shows the name instead.
-    hideNames(indexes) {
-      live.hidden = new Set(indexes);
+    hideNames(ids) {
+      W.hidden = new Set(ids);
     },
-    hasNames: names.length > 0,
     // Jumps straight to a scroll position, without easing towards it.
     jump(T) {
       live.target = live.T = T;

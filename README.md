@@ -11,19 +11,25 @@ Portfolio sites for Jishad Pukkunnummal, built with [three.js](https://threejs.o
 A full-screen 3D stage sits behind the page and moves exactly as far as the page scrolls. The colours and
 type are warm charcoal, off-white and amber, in Clash Grotesk and DM Mono.
 
-The centrepiece of the stage is still being chosen. All five candidates are built and animated, and the
-row at the bottom of the stage switches between them in place (or open `trace/?concept=1` to `5`).
-The page opens on design 2:
+The stage has five 3D designs, and the page uses all of them. Each design is an act that shows the work
+it suits, laid out along one floor, and the camera travels from act to act as the page scrolls. An amber
+line on the floor carries the request from one act to the next.
 
-| # | `concept` | What it is |
-| --- | --- | --- |
-| 1 | `devices` | A laptop and a phone, with the five layers as plates in front. The laptop shuts and the phone is put down when a project has no website or app. |
-| 2 | `ball` | The request is a glowing ball on a track, rolling through one gate per layer as the page scrolls. Each project has its own gates, with its screens on poles above them. |
-| 3 | `printer` | One long paper tape. The request prints as a five-step receipt, then every project prints as a ticket. |
-| 4 | `phone` | One device with glass sheets for the other layers fanned out behind it. They fold away while it travels. |
-| 5 | `gallery` | Every project hangs in a row and the camera walks past. |
+| Order | Design | What it shows | Why this design |
+| --- | --- | --- | --- |
+| 1 | Devices | The opening: Changan on the laptop, Bin Hilal on the phone | A calm first view of the two featured sites |
+| 2 | Gallery | **Changan** and **Bin Hilal**, featured | Each gets a room: a large hanging screen with its facts on plates beside it |
+| 3 | Exploded phone | The request walkthrough, then the NSS app | The walkthrough is about the layers behind one app |
+| 4 | Ball on a track | DeVoc OS and Ate-It | Full-stack work: the ball passes through nearly every gate |
+| 5 | Ticket printer | Alhind, Sinca and MySkillDB | All three involve printing, and each ticket carries the store QR code |
+| 6 | Devices | Cassie Perfumes, then the close | A store that works on laptop and phone |
 
-Each one follows the same script:
+The running order is the `MIX` list in `src/trace/main.js`: change a `kind` or move a project id to
+rearrange it. Projects marked `featured: true` in `src/content.js` come first and get the larger gallery
+room. The row at the bottom of the stage switches between this mix and each design on its own, in place
+(or open `trace/?concept=mix`, or `1` to `5`).
+
+Whatever the design, the script is the same:
 
 - **One request, end to end.** Scrolling walks one real action from the NSS app (an officer recording
   attendance) from the phone, through the API, into the database and back.
