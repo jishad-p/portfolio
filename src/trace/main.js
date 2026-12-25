@@ -409,7 +409,13 @@ function setBrief(on, { silent = false } = {}) {
     h('span', { class: 'long' }, on ? 'Full site' : '30-second version'),
     h('span', { class: 'short' }, on ? 'Full site' : '30 seconds'),
   );
-  if (!silent) history.replaceState(null, '', on ? '#brief' : location.pathname + location.search);
+  if (!silent) {
+    try {
+      history.replaceState(null, '', on ? '#brief' : location.pathname + location.search);
+    } catch {
+      // Some embedded frames do not allow the address to change; the view still switches.
+    }
+  }
   scrollTo({ top: on ? 0 : scrollBack, behavior: 'instant' });
 }
 
