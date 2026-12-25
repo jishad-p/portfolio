@@ -85,12 +85,14 @@ export const otherSkills = [
 const shot = (name) => new URL(`./assets/screens/${name}.jpg`, import.meta.url).href;
 const proof = (name) => new URL(`./assets/proof/${name}.jpg`, import.meta.url).href;
 
+// `mark` is the short name set large in the Trace scene.
 // `layers` says which parts of the product I built. `stack` names the tool for a layer, and is
 // only filled in where the tool is confirmed; a layer without one is shown by name alone.
 export const projects = [
   {
     id: 'devoc',
     name: 'DeVoc OS',
+    mark: 'DeVoc OS',
     kind: 'Business management platform',
     where: 'Pintree FZC, 2026',
     summary:
@@ -105,6 +107,7 @@ export const projects = [
   {
     id: 'changan',
     name: 'Changan UAE',
+    mark: 'Changan',
     kind: 'Website for a car brand',
     where: 'Pintree FZC, 2026',
     summary:
@@ -119,6 +122,7 @@ export const projects = [
   {
     id: 'alhind',
     name: 'Alhind apps',
+    mark: 'Alhind',
     kind: 'Flight-booking and sales apps',
     where: 'Alhind Group, 2023 to 2024',
     summary:
@@ -138,6 +142,7 @@ export const projects = [
   {
     id: 'sinca',
     name: 'Sinca Restaurant',
+    mark: 'Sinca',
     kind: 'Ordering app for restaurant waitstaff',
     where: 'Flutter developer',
     summary:
@@ -154,6 +159,7 @@ export const projects = [
   {
     id: 'binhilal',
     name: 'Bin Hilal Holdings',
+    mark: 'Bin Hilal',
     kind: 'Corporate website',
     where: 'Pintree FZC, 2026',
     summary: 'The corporate site for a UAE business group, presenting its 10 business sectors, news and careers.',
@@ -167,6 +173,7 @@ export const projects = [
   {
     id: 'cassie',
     name: 'Cassie Perfumes',
+    mark: 'Cassie',
     kind: 'Online store for a Dubai fragrance brand',
     where: 'Pintree FZC, 2026',
     summary: 'An online store for a Dubai fragrance brand, with a cart, customer accounts, prices in AED and a blog.',
@@ -181,6 +188,7 @@ export const projects = [
   {
     id: 'nss',
     name: 'NSS Farook College app',
+    mark: 'NSS app',
     kind: 'Management app for a college volunteer unit',
     where: 'Farook College, 2024 to 2025',
     summary:
@@ -198,6 +206,7 @@ export const projects = [
   {
     id: 'myskilldb',
     name: 'MySkillDB',
+    mark: 'MySkillDB',
     kind: 'Android and iOS apps from a web platform',
     where: 'Mobile app developer',
     summary:
@@ -219,6 +228,7 @@ export const projects = [
   {
     id: 'ateit',
     name: 'Ate-It',
+    mark: 'Ate-It',
     kind: 'Food redistribution platform',
     where: 'Team lead',
     summary:

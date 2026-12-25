@@ -1,9 +1,13 @@
-import '@fontsource-variable/anek-latin/wdth.css';
+import '@fontsource/dm-mono/400.css';
+import '@fontsource/dm-mono/500.css';
+import '@fontsource-variable/instrument-sans';
 import '@fontsource-variable/anek-malayalam';
 import '../shared/base.css';
 import './style.css';
+// A local copy of the display font, if there is one. It is not in the repository; see the note in style.css.
+import.meta.glob('./fonts.local.css', { eager: true });
 import qrcode from 'qrcode-generator';
-import { h, out, watchCurrent } from '../shared/dom.js';
+import { h, out } from '../shared/dom.js';
 import {
   person,
   layers,
@@ -27,6 +31,8 @@ const demoProject = byId('nss');
 const layerOrder = ['mobile', 'web', 'api', 'data', 'release'];
 const storeLinks = (p) => p.links.filter((l) => l.type === 'play' || l.type === 'appstore');
 const storeName = (l) => (l.type === 'play' ? 'Google Play' : 'App Store');
+const two = (n) => String(n).padStart(2, '0');
+const num = (n) => h('span', { class: 'num' }, `(${two(n)})`);
 
 // ---------- QR codes ----------
 function qrModules(text) {
@@ -46,44 +52,41 @@ function qrImage(text, label) {
   const c = canvas.getContext('2d');
   c.fillStyle = '#fff';
   c.fillRect(0, 0, canvas.width, canvas.height);
-  c.fillStyle = '#131a2b';
+  c.fillStyle = '#0c0c0b';
   for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (modules[r][k]) c.fillRect((k + quiet) * cell, (r + quiet) * cell, cell, cell);
   return canvas;
 }
 
-// ---------- Top bar ----------
-const clock = h('time', { id: 'clock' }, '');
+// ---------- Top bar: four columns of plain facts ----------
+const clock = h('time', {}, '');
 const briefButtons = [];
-function briefToggle(label, className = 'btn') {
+function briefToggle(label, className) {
   const b = h('button', { type: 'button', class: className, 'aria-pressed': 'false' }, label);
   b.addEventListener('click', () => setBrief(root.dataset.mode !== 'brief'));
   briefButtons.push(b);
   return b;
 }
+const cvLink = (label, className) => h('a', { class: className, href: person.cv, download: 'Jishad_Pukkunnummal_Resume.pdf' }, label);
 
 document.getElementById('bar').append(
-  h(
-    'a',
-    { class: 'bar__who', href: '#top' },
-    h('strong', {}, person.name),
-    h('span', {}, person.role),
-  ),
-  h('p', { class: 'bar__cell' }, h('span', {}, person.location), h('span', {}, clock, ' local time')),
-  h('p', { class: 'bar__cell bar__status' }, h('span', {}, person.availability), h('span', {}, `${person.visa}, open to relocation`)),
-  h(
-    'nav',
-    { class: 'bar__nav', 'aria-label': 'Sections' },
-    h('a', { href: '#request' }, 'One request'),
-    h('a', { href: `#p-${projects[0].id}` }, 'Work'),
-    h('a', { href: '#experience' }, 'Experience'),
-    h('a', { href: '#contact' }, 'Contact'),
-  ),
+  h('a', { class: 'bar__col bar__who', href: '#top' }, h('strong', {}, person.name), h('span', {}, person.role)),
   h(
     'div',
-    { class: 'bar__do' },
-    briefToggle([h('span', { class: 'long' }, '30-second version'), h('span', { class: 'short' }, '30 seconds')], 'btn btn--marker'),
-    h('a', { class: 'btn', href: person.cv, download: 'Jishad_Pukkunnummal_Resume.pdf' }, 'CV'),
+    { class: 'bar__col bar__what' },
+    h('span', {}, 'Mobile apps, websites and APIs.'),
+    h('span', {}, `${person.experienceYears} years, for UAE and India clients.`),
+    h(
+      'nav',
+      { class: 'bar__nav', 'aria-label': 'Sections' },
+      h('a', { href: '#request' }, 'Request'),
+      h('a', { href: `#p-${projects[0].id}` }, 'Work'),
+      h('a', { href: '#experience' }, 'Experience'),
+      h('a', { href: '#skills' }, 'Skills'),
+      h('a', { href: '#contact' }, 'Contact'),
+    ),
   ),
+  h('p', { class: 'bar__col bar__status' }, h('strong', {}, person.availability), h('span', {}, `${person.visa}, open to relocation`)),
+  h('div', { class: 'bar__col bar__do' }, briefToggle('30-second version', 'go go--accent'), cvLink('Download CV', 'go go--dim')),
 );
 
 // ---------- Show: the panels that scroll past the stage ----------
@@ -130,32 +133,25 @@ function builtList(project) {
 
 function stopPanel(project, index) {
   const stores = storeLinks(project);
-  const shots = [project.screen, project.phoneScreen].filter(Boolean);
   return h(
     'section',
     { class: 'panel panel--stop', id: `p-${project.id}`, dataset: { view: 'project', project: project.id } },
-    h('p', { class: 'stop__count' }, `${index + 1} of ${projects.length}`),
-    h('h2', {}, project.name),
-    h('p', { class: 'stop__meta' }, `${project.kind}. ${project.where}.`),
-    h('p', { class: 'stop__sum' }, project.summary),
-    h('ul', { class: 'facts' }, project.facts.map((f) => h('li', {}, f))),
-    index === 0 && h('p', { class: 'legend' }, 'Yellow marks the layers I built.'),
+    h('p', { class: 'label' }, num(index + 1), ` ${project.kind} — ${project.where}`),
+    h('h2', { class: 'stop__name' }, project.name),
+    h('p', { class: 'lead' }, project.summary),
+    h('p', { class: 'tags' }, project.facts.join(' · ')),
     builtList(project),
     (project.links.length > 0 || stores.length > 0) &&
       h(
         'div',
         { class: 'stop__links' },
-        project.links.map((l) => out(l, 'link')),
+        project.links.map((l) => out({ ...l, label: `${l.label} ↗` }, 'go go--accent')),
         stores.map((l) =>
-          h(
-            'button',
-            { type: 'button', class: 'qr', 'aria-pressed': 'false', dataset: { href: l.href, label: l.label, store: storeName(l) } },
-            `Scan for ${storeName(l)}`,
-          ),
+          h('button', { type: 'button', class: 'go go--box qr', 'aria-pressed': 'false', dataset: { href: l.href, label: l.label, store: storeName(l) } }, `Scan for ${storeName(l)}`),
         ),
       ),
     h('div', { class: 'qr-pop', hidden: true }),
-    shots.length > 0 &&
+    (project.screen || project.phoneScreen) &&
       h(
         'figure',
         { class: 'stop__shots' },
@@ -170,66 +166,76 @@ track.append(
   h(
     'section',
     { class: 'panel panel--hero', dataset: { view: 'hero' } },
-    h('p', { class: 'lede' }, person.tagline),
+    h('p', { class: 'label' }, num(1), ' Full-stack — mobile, web, API'),
     h(
-      'p',
-      { class: 'sub' },
-      `Full-stack software engineer in ${person.location}, with ${person.experienceYears} years of shipped work for clients in the UAE and India.`,
-    ),
-    h(
-      'p',
-      { class: 'actions' },
-      h('a', { class: 'btn btn--marker', href: '#request' }, 'Follow one request, end to end'),
-      h('a', { class: 'btn', href: person.whatsapp, target: '_blank', rel: 'noopener' }, 'WhatsApp'),
+      'div',
+      { class: 'hero__intro' },
+      h('p', { class: 'lead' }, `${person.tagline} Scroll down and one request rides through my work.`),
+      h(
+        'p',
+        { class: 'hero__go' },
+        h('a', { class: 'go go--accent', href: '#request' }, 'Follow one request ↓'),
+        h('a', { class: 'go go--dim', href: person.whatsapp, target: '_blank', rel: 'noopener' }, 'WhatsApp ↗'),
+      ),
     ),
   ),
   h(
     'section',
     { class: 'panel panel--step', id: 'request', dataset: { view: 'demo', step: '0' } },
-    h('h2', {}, 'One request, end to end'),
-    h(
-      'p',
-      { class: 'stop__sum' },
-      'This is the app I built for the National Service Scheme unit at Farook College. Follow one tap from the phone to the database and back.',
-    ),
-    h('p', { class: 'legend' }, 'Keep scrolling. Each layer lights up as the request reaches it.'),
+    h('p', { class: 'label' }, num(2), ' One request — the NSS Farook College app'),
+    h('h2', {}, 'One request, end to end.'),
+    h('p', { class: 'body' }, 'This is the app I built for the National Service Scheme unit at Farook College. Follow one tap from the phone to the database and back.'),
+    h('p', { class: 'hint' }, 'Keep scrolling. Each layer lights up as the request reaches it.'),
   ),
   ...steps.map((s, i) =>
     h(
       'section',
       { class: 'panel panel--step', dataset: { view: 'demo', step: String(i + 1) } },
-      h('p', { class: 'stop__count' }, `Step ${i + 1} of ${steps.length}`),
+      h('p', { class: 'label' }, h('span', { class: 'num' }, `Step ${i + 1} / ${steps.length}`), ` — ${layerLine(demoProject, s.layer)}`),
       h('h3', {}, s.title),
-      h('p', { class: 'stop__sum' }, s.text),
-      h('p', { class: 'built built--one' }, h('span', { class: 'on' }, layerLine(demoProject, s.layer))),
-      i === steps.length - 1 && h('p', { class: 'actions' }, h('button', { type: 'button', class: 'btn', id: 'replay' }, 'Play it again')),
+      h('p', { class: 'body' }, s.text),
+      i === steps.length - 1 && h('p', { class: 'stop__links' }, h('a', { class: 'go go--dim', href: '#request' }, 'Watch it again ↑')),
     ),
   ),
   ...projects.map(stopPanel),
   h(
     'section',
     { class: 'panel panel--outro', dataset: { view: 'outro' } },
-    h('h2', {}, 'That is the work'),
-    h('p', { class: 'stop__sum' }, 'Experience, skills and recognition follow, set out the way my CV has them.'),
+    h('p', { class: 'label' }, 'End of the line'),
+    h('h2', {}, 'The next one could be yours.'),
+    h('p', { class: 'body' }, `${person.availability}, in ${person.location}. Experience, skills and recognition follow below.`),
     h(
       'p',
-      { class: 'actions' },
-      h('a', { class: 'btn btn--marker', href: person.whatsapp, target: '_blank', rel: 'noopener' }, 'Message me on WhatsApp'),
-      h('a', { class: 'btn', href: `mailto:${person.email}` }, 'Email me'),
+      { class: 'stop__links' },
+      h('a', { class: 'go go--fill', href: person.whatsapp, target: '_blank', rel: 'noopener' }, 'Message me on WhatsApp'),
+      h('a', { class: 'go go--box', href: `mailto:${person.email}` }, 'Email me'),
     ),
   ),
 );
 
+// The row along the bottom of the stage.
+const where = h('span', {}, '');
+const stageFoot = h(
+  'div',
+  { class: 'foot', 'aria-hidden': 'true' },
+  h('span', {}, `${person.location} — `, clock),
+  where,
+  h('span', {}, 'Amber marks the layers I built'),
+  h('span', { class: 'foot__status' }, person.availability),
+);
+document.getElementById('stage').append(stageFoot);
+
 // ---------- Record: the written part, on paper ----------
-const block = (id, title, ...body) => h('section', { class: 'block', id }, h('h2', {}, title), h('div', { class: 'block__body' }, body));
+let blockCount = 2;
+const block = (id, title, ...body) => h('section', { class: 'block', id }, h('h2', {}, num((blockCount += 1)), ` ${title}`), h('div', { class: 'block__body' }, body));
 const contactRows = [
   ['Email', h('a', { href: `mailto:${person.email}` }, person.email)],
-  ['Phone and WhatsApp', h('a', { href: person.whatsapp, target: '_blank', rel: 'noopener' }, person.phone)],
+  ['Phone, WhatsApp', h('a', { href: person.whatsapp, target: '_blank', rel: 'noopener' }, person.phone)],
   ['LinkedIn', h('a', { href: person.linkedin, target: '_blank', rel: 'noopener' }, 'linkedin.com/in/jishad-pukkunnummal')],
   ['GitHub', h('a', { href: person.github, target: '_blank', rel: 'noopener' }, 'github.com/jishad-p')],
 ];
 const statusRows = [
-  ['Based in', person.location],
+  ['Based', person.location],
   ['Availability', person.availability],
   ['Visa', person.visa],
   ['Nationality', person.nationality],
@@ -244,7 +250,7 @@ document.getElementById('record').append(
     h(
       'ul',
       { class: 'more' },
-      moreWork.map((m) => h('li', {}, h('strong', {}, m.name), h('span', {}, m.note), m.links.map((l) => out(l)))),
+      moreWork.map((m) => h('li', {}, h('strong', {}, m.name), h('span', {}, m.note), m.links.map((l) => out({ ...l, label: `${l.label} ↗` })))),
     ),
   ),
   block(
@@ -254,8 +260,8 @@ document.getElementById('record').append(
       h(
         'article',
         { class: 'role' },
-        h('p', { class: 'role__when' }, `${r.from} to ${r.to}`),
-        h('div', {}, h('h3', {}, `${r.role}, ${r.company}`), h('p', { class: 'role__where' }, r.location), h('ul', { class: 'points' }, r.points.map((p) => h('li', {}, p)))),
+        h('p', { class: 'role__when' }, `${r.from} — ${r.to}`),
+        h('div', {}, h('h3', {}, r.role), h('p', { class: 'role__where' }, `${r.company} — ${r.location}`), h('ul', { class: 'points' }, r.points.map((p) => h('li', {}, p)))),
       ),
     ),
   ),
@@ -264,7 +270,7 @@ document.getElementById('record').append(
     'Skills',
     h(
       'dl',
-      { class: 'skills' },
+      { class: 'rows rows--wide' },
       [...layers, ...otherSkills].map((g) => h('div', {}, h('dt', {}, g.name), h('dd', {}, g.tools.join(', ')))),
     ),
   ),
@@ -298,7 +304,7 @@ document.getElementById('record').append(
             {},
             h('strong', {}, c.headline),
             h('span', { lang: 'ml', class: 'ml' }, c.original),
-            h('span', {}, [c.paper ?? 'Newspaper name to be added', c.where, c.date].filter(Boolean).join(', ')),
+            h('span', {}, [c.paper ?? 'Newspaper name to be added', c.where, c.date].filter(Boolean).join(' — ')),
           ),
         ),
       ),
@@ -310,25 +316,25 @@ document.getElementById('record').append(
     h(
       'div',
       { class: 'trio' },
-      h('div', {}, h('h3', {}, 'Education'), h('p', {}, h('strong', {}, education.title)), h('p', {}, education.detail)),
-      h('div', {}, h('h3', {}, 'Volunteering'), volunteering.map((v) => h('p', {}, h('strong', {}, v.title), h('br'), v.detail))),
+      h('div', {}, h('h3', {}, 'Education'), h('p', {}, education.title), h('p', { class: 'quiet' }, education.detail)),
+      h('div', {}, h('h3', {}, 'Volunteering'), volunteering.map((v) => [h('p', {}, v.title), h('p', { class: 'quiet' }, v.detail)])),
       h('div', {}, h('h3', {}, 'Languages'), languages.map((l) => h('p', {}, l))),
     ),
   ),
   h(
     'section',
     { class: 'block block--contact', id: 'contact' },
-    h('h2', {}, 'Contact'),
+    h('h2', {}, num((blockCount += 1)), ' Contact'),
     h(
       'div',
-      { class: 'block__body contact' },
+      { class: 'block__body' },
       h('p', { class: 'contact__line' }, `${person.availability}, in ${person.location}.`),
       h('div', { class: 'contact__grid' }, rows(contactRows), rows(statusRows)),
       h(
         'p',
-        { class: 'actions' },
-        h('a', { class: 'btn btn--ink', href: person.whatsapp, target: '_blank', rel: 'noopener' }, 'Message me on WhatsApp'),
-        h('a', { class: 'btn btn--line', href: person.cv, download: 'Jishad_Pukkunnummal_Resume.pdf' }, 'Download CV'),
+        { class: 'stop__links' },
+        h('a', { class: 'go go--ink', href: person.whatsapp, target: '_blank', rel: 'noopener' }, 'Message me on WhatsApp'),
+        cvLink('Download CV', 'go go--line'),
       ),
     ),
   ),
@@ -345,24 +351,14 @@ document.getElementById('brief').append(
       'header',
       { class: 'sheet__head' },
       h('img', { src: person.photo, alt: '', width: 96, height: 96 }),
-      h('div', {}, h('h2', { id: 'brief-name' }, person.name), h('p', { class: 'sheet__role' }, h('mark', {}, person.role)), h('p', {}, person.tagline)),
-      briefToggle('Back to the full site', 'btn btn--line'),
+      h('div', {}, h('h2', { id: 'brief-name' }, person.name), h('p', { class: 'sheet__role' }, person.role), h('p', { class: 'sheet__tag' }, person.tagline)),
+      briefToggle('Back to the full site', 'go go--line'),
     ),
     h(
       'div',
       { class: 'sheet__grid' },
-      h(
-        'section',
-        {},
-        h('h3', {}, 'At a glance'),
-        rows([['Experience', `${person.experienceYears} years`], ...statusRows, ['Languages', languages.join(', ')]]),
-      ),
-      h(
-        'section',
-        {},
-        h('h3', {}, 'What I build with'),
-        h('dl', { class: 'rows' }, layers.map((l) => h('div', {}, h('dt', {}, l.name), h('dd', {}, l.tools.slice(0, 5).join(', '))))),
-      ),
+      h('section', {}, h('h3', {}, 'At a glance'), rows([['Experience', `${person.experienceYears} years`], ...statusRows, ['Languages', languages.join(', ')]])),
+      h('section', {}, h('h3', {}, 'What I build with'), h('dl', { class: 'rows' }, layers.map((l) => h('div', {}, h('dt', {}, l.name), h('dd', {}, l.tools.slice(0, 5).join(', ')))))),
       h(
         'section',
         {},
@@ -370,7 +366,7 @@ document.getElementById('brief').append(
         h(
           'ul',
           { class: 'sheet__work' },
-          uae.map((p) => h('li', {}, h('strong', {}, p.name), h('span', {}, p.kind), p.links.filter((l) => l.type === 'site').map((l) => out(l)))),
+          uae.map((p) => h('li', {}, h('strong', {}, p.name), h('span', {}, p.kind), p.links.filter((l) => l.type === 'site').map((l) => out({ ...l, label: `${l.label} ↗` })))),
         ),
       ),
       h(
@@ -382,7 +378,7 @@ document.getElementById('brief').append(
           { class: 'sheet__apps' },
           apps.map((p) => {
             const link = storeLinks(p)[0];
-            return h('li', {}, qrImage(link.href, link.label), h('div', {}, h('strong', {}, p.name), h('span', {}, p.kind), storeLinks(p).map((l) => out({ ...l, label: storeName(l) }))));
+            return h('li', {}, qrImage(link.href, link.label), h('div', {}, h('strong', {}, p.name), h('span', {}, p.kind), h('p', {}, storeLinks(p).map((l) => out({ ...l, label: `${storeName(l)} ↗` })))));
           }),
         ),
       ),
@@ -390,10 +386,10 @@ document.getElementById('brief').append(
     h(
       'footer',
       { class: 'sheet__foot' },
-      h('a', { class: 'btn btn--ink', href: person.whatsapp, target: '_blank', rel: 'noopener' }, `WhatsApp ${person.phone}`),
-      h('a', { class: 'btn btn--line', href: `mailto:${person.email}` }, person.email),
-      h('a', { class: 'btn btn--line', href: person.cv, download: 'Jishad_Pukkunnummal_Resume.pdf' }, 'Download CV'),
-      h('a', { class: 'btn btn--line', href: person.linkedin, target: '_blank', rel: 'noopener' }, 'LinkedIn'),
+      h('a', { class: 'go go--ink', href: person.whatsapp, target: '_blank', rel: 'noopener' }, `WhatsApp ${person.phone}`),
+      h('a', { class: 'go go--line', href: `mailto:${person.email}` }, person.email),
+      cvLink('Download CV', 'go go--line'),
+      h('a', { class: 'go go--line', href: person.linkedin, target: '_blank', rel: 'noopener' }, 'LinkedIn ↗'),
     ),
   ),
 );
@@ -405,10 +401,7 @@ function setBrief(on, { silent = false } = {}) {
   document.getElementById('brief').hidden = !on;
   document.getElementById('full').hidden = on;
   for (const b of briefButtons) b.setAttribute('aria-pressed', String(on));
-  briefButtons[0].replaceChildren(
-    h('span', { class: 'long' }, on ? 'Full site' : '30-second version'),
-    h('span', { class: 'short' }, on ? 'Full site' : '30 seconds'),
-  );
+  briefButtons[0].textContent = on ? 'Back to the full site' : '30-second version';
   if (!silent) {
     try {
       history.replaceState(null, '', on ? '#brief' : location.pathname + location.search);
@@ -420,13 +413,24 @@ function setBrief(on, { silent = false } = {}) {
 }
 
 // ---------- Stage ----------
+const panels = [...track.querySelectorAll('.panel')];
+const firstStop = panels.findIndex((p) => p.dataset.view === 'project');
+const outroAt = panels.findIndex((p) => p.dataset.view === 'outro');
 const canvas = document.getElementById('scene');
 const forced = params.get('gl') === 'force';
-const scene = params.get('gl') === 'off' || (!forced && softwareGL()) ? null : createScene(canvas, { layerNames: Object.fromEntries(layers.map((l) => [l.id, l.name])) });
+const scene =
+  params.get('gl') === 'off' || (!forced && softwareGL())
+    ? null
+    : createScene(canvas, {
+        layerNames: Object.fromEntries(layers.map((l) => [l.id, l.name])),
+        projects,
+        demo: demoProject,
+        hero: { phone: demoProject, browser: byId('changan') },
+        timeline: { firstStop, outroAt },
+      });
 
 if (scene) {
   root.classList.add('has-gl');
-  scene.setHero({ demo: demoProject, phone: demoProject, browser: byId('changan') });
   scene.onDrawn(() => root.classList.add('is-ready'));
 } else {
   root.classList.add('no-gl');
@@ -435,23 +439,56 @@ if (scene) {
   note.textContent = 'The 3D stage needs a graphics card, so this is the plain version. Everything else works.';
 }
 
-// Which panel is in view decides what the stage shows.
-const panels = [...track.querySelectorAll('.panel')];
+// How far the page has scrolled, counted in panels: 2.5 is halfway between the third panel and the fourth.
+// The 3D scene is a function of this number, so it moves exactly as far as the page does.
+let centres = [];
+const measure = () => {
+  centres = panels.map((p) => {
+    const r = p.getBoundingClientRect();
+    return r.top + scrollY + r.height / 2;
+  });
+};
+function progress() {
+  const mid = scrollY + innerHeight / 2;
+  if (mid <= centres[0]) return 0;
+  for (let i = 0; i < centres.length - 1; i++) {
+    if (mid < centres[i + 1]) return i + (mid - centres[i]) / (centres[i + 1] - centres[i]);
+  }
+  return centres.length - 1;
+}
 let current = null;
 function closeQR() {
   for (const b of track.querySelectorAll('.qr[aria-pressed="true"]')) b.setAttribute('aria-pressed', 'false');
   for (const p of track.querySelectorAll('.qr-pop')) p.hidden = true;
   scene?.showQR(null);
 }
-watchCurrent(panels, (el) => {
-  if (!el || el === current) return;
+function onScroll() {
+  const T = progress();
+  scene?.setProgress(T);
+  const el = panels[Math.round(T)];
+  if (el === current) return;
   current?.classList.remove('is-current');
   current = el;
   el.classList.add('is-current');
   closeQR();
   root.dataset.view = el.dataset.view;
-  scene?.show({ view: el.dataset.view, project: el.dataset.project ? byId(el.dataset.project) : null, step: Number(el.dataset.step ?? 0) });
-});
+  const i = panels.indexOf(el);
+  where.textContent =
+    el.dataset.view === 'project'
+      ? `Project ${two(i - firstStop + 1)} / ${two(projects.length)}`
+      : el.dataset.view === 'demo' && Number(el.dataset.step) > 0
+        ? `Step ${el.dataset.step} / ${steps.length}`
+        : el.dataset.view === 'outro'
+          ? 'End of the line'
+          : 'Scroll to follow one request';
+}
+measure();
+onScroll();
+addEventListener('scroll', onScroll, { passive: true });
+new ResizeObserver(() => {
+  measure();
+  onScroll();
+}).observe(track);
 
 // QR buttons: the 3D phone turns to face you and shows the code. Without 3D it appears under the button.
 track.addEventListener('click', (e) => {
@@ -470,24 +507,13 @@ track.addEventListener('click', (e) => {
   }
 });
 
-// "Play it again" walks the request through its steps on its own.
-document.getElementById('replay')?.addEventListener('click', () => {
-  const run = [1, 2, 3, 4, 5];
-  run.forEach((step, i) =>
-    setTimeout(() => {
-      // Stop if the reader has scrolled on to something else.
-      if (current?.dataset.view === 'demo') scene?.show({ view: 'demo', step });
-    }, i * 1500),
-  );
-});
-
 // ---------- Sharjah time ----------
 const timeFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dubai', hour: '2-digit', minute: '2-digit', hour12: false });
 function tick() {
   const parts = timeFormat.formatToParts(new Date());
   const hh = Number(parts.find((p) => p.type === 'hour').value) % 24;
   const mm = Number(parts.find((p) => p.type === 'minute').value);
-  clock.textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+  clock.textContent = `${two(hh)}:${two(mm)}`;
   const hour = params.has('hour') ? Number(params.get('hour')) : hh + mm / 60;
   const sky = scene?.setHour(hour);
   root.dataset.sky = hour > 6.2 && hour < 18.4 ? (sky && sky.warm > 0.45 ? 'dusk' : 'day') : 'night';
