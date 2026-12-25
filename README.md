@@ -1,8 +1,42 @@
 # Portfolio templates
 
-Three working portfolio sites for Jishad Pukkunnummal, built with [three.js](https://threejs.org) and
-[Vite](https://vite.dev). All three read the same resume content, so you can compare them like for like and
-pick one to take forward.
+Portfolio sites for Jishad Pukkunnummal, built with [three.js](https://threejs.org) and
+[Vite](https://vite.dev). They all read the same content file.
+
+**Trace (`trace/`) is the direction being taken forward.** It is an interactive mockup: the structure,
+3D stage and content are real, and a few items are still placeholders (listed below).
+
+## Trace
+
+A phone and a browser stand on a stack of the five layers of a product: mobile app, website, API,
+database and release.
+
+- **One request, end to end.** Scrolling walks one real action from the NSS app (an officer recording
+  attendance) from the phone, through the API, into the database and back.
+- **One stop per project.** The devices show that project's real screens, and only the layers you built
+  light up yellow. A device sinks into the stack when its layer was not part of the project.
+- **Top bar.** Name, role, Sharjah local time, availability and visa stay visible as plain text.
+- **30-second version.** One sheet with the facts, stack, UAE work, store apps and contact buttons. It has
+  its own address, `trace/#brief`, so it can be sent on its own.
+- **Scan to open.** For the store apps, a button turns the 3D phone to face the reader and shows a QR code.
+- **Sharjah daylight.** The stage's key light follows the time of day in the UAE.
+- **Without 3D.** On a machine with no graphics card the page falls back to a plain version with the screens
+  shown as pictures. With reduced-motion settings the 3D stays but does not animate.
+
+To check a state by hand, add to the address: `?gl=force` (3D even on software rendering), `?gl=off` (the
+plain version), `?hour=18` (the light at 6pm in Sharjah).
+
+Still placeholders in the mockup:
+
+- The second newspaper clipping has no name. Add it to `press` in `src/content.js`.
+- DeVoc OS has no screenshots, so its browser shows a title card.
+- Student names and admission numbers in the NSS screenshots are blurred.
+- The CV file in `src/assets/docs/` still says "Kerala State-level recognition". Replace it with a
+  corrected PDF of the same name.
+
+## Earlier templates
+
+Three complete sites built from the same content, kept for comparison.
 
 | Template | Page | The idea |
 | --- | --- | --- |
@@ -10,7 +44,7 @@ pick one to take forward.
 | Showroom | `showroom/` | A 3D phone and browser turn on a stage; every project arrives in its own colour. |
 | Route | `route/` | A dot-matrix globe follows the career from Kozhikode to Sharjah and draws the route as you scroll. |
 
-The home page (`index.html`) is a chooser that links to all three.
+The home page (`index.html`) is a chooser that links to all of them.
 
 ## Animated mockups
 
@@ -45,15 +79,16 @@ npm run build
 ## Change the content
 
 Everything the sites say lives in **`src/content.js`**: your details, projects, roles, skills and links.
-Edit that file and all three templates update.
+Edit that file and every template updates.
 
-Things worth checking there:
+Things worth knowing there:
 
-- **Project layers.** For the client sites and DeVoc OS, the `layers` each project lists (website, API,
-  database, release) are a reading of the resume, not something it states. Correct them.
-- **Sinca Restaurant** is listed as Screl Info work. Change it if that is wrong.
-- **Phone number and visa status** are left off the public page on purpose. Add them to `person` and the
-  templates if you want them shown.
+- **`layers` and `stack` on a project.** `layers` lists the parts you built. `stack` names the tool for a
+  layer and is only filled in where you confirmed it; leave a layer out of `stack` to show it by name alone.
+- **Sinca Restaurant** is shown with no company until you confirm where it was built.
+- **Phone, WhatsApp, nationality and visa status** are in `person` and shown by Trace. The three earlier
+  templates do not show them.
+- **`press`** holds the newspaper clippings. The English headlines are translations; check them.
 
 ### Real screenshots in the Showroom
 
@@ -75,11 +110,12 @@ shows the clock and battery (an app screenshot does), add `phoneHasStatusBar: tr
 
 ```
 index.html            chooser page
-layers/  showroom/  route/    one HTML page per template
+trace/  layers/  showroom/  route/    one HTML page per template
 src/content.js        the resume, as data
 src/shared/           helpers used by every template (DOM, WebGL setup, base CSS)
 src/layers/           Layers: page, styles and the 3D stack
 src/showroom/         Showroom: page, styles, the 3D stage and the device title cards
+src/trace/            Trace: page, styles and the 3D stack with its devices and signal
 src/route/            Route: page, styles, the globe and its land-dot data
 scripts/              rebuilds the globe's land dots (npm run make:dots)
 ```
@@ -90,5 +126,5 @@ still reads), and adapts to phone screens.
 ## Go live
 
 The build is a static site. On Vercel, import the repository and keep the defaults (build command
-`npm run build`, output directory `dist`). Once you have picked a template, move its page to the root
-`index.html` and delete the other two folders under the root and under `src/`.
+`npm run build`, output directory `dist`). To publish Trace alone, move its page to the root `index.html` and delete the other
+template folders under the root and under `src/`.

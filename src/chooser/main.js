@@ -7,8 +7,16 @@ import { h } from '../shared/dom.js';
 import layers from '../assets/previews/layers.jpg';
 import showroom from '../assets/previews/showroom.jpg';
 import route from '../assets/previews/route.jpg';
+import trace from '../assets/previews/trace.jpg';
 
 const options = [
+  {
+    name: 'Trace',
+    href: 'trace/',
+    image: trace,
+    what: 'The chosen direction, as an interactive mockup. A phone and a browser stand on a stack of the five layers of a product. One request travels through the stack, and each project lights the layers you built.',
+    best: 'Built for UAE hiring: the key facts stay in the top bar, there is a 30-second version, and store apps open by QR code.',
+  },
   {
     name: 'Layers',
     href: 'layers/',

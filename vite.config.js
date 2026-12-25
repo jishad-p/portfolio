@@ -15,6 +15,8 @@ export default defineConfig({
         layers: page('layers/index.html'),
         showroom: page('showroom/index.html'),
         route: page('route/index.html'),
+        // The chosen direction: one request traced through the stack.
+        trace: page('trace/index.html'),
         // Animated mockups of four more design directions.
         listing: page('mockups/listing/index.html'),
         wall: page('mockups/wall/index.html'),
