@@ -428,7 +428,7 @@ const outroAt = panels.findIndex((p) => p.dataset.view === 'outro');
 const forced = params.get('gl') === 'force';
 const canDraw = params.get('gl') !== 'off' && (forced || !softwareGL());
 const asked = params.get('concept') ?? '';
-const startConcept = CONCEPTS.find((c, i) => c.id === asked || String(i + 1) === asked) ?? CONCEPTS[0];
+const startConcept = CONCEPTS.find((c, i) => c.id === asked || String(i + 1) === asked) ?? CONCEPTS.find((c) => c.id === 'ball');
 let scene = null;
 let hourNow = 13;
 // Puts one of the centrepieces on the stage, in place of whichever was there.
@@ -493,6 +493,10 @@ const measure = () => {
   }
   centres = panels.map((p) => {
     const r = p.getBoundingClientRect();
+    // Where this panel's text starts and ends, for the soft dark backing some designs put behind it.
+    const shown = [...p.children].filter((c) => c.offsetHeight > 0).map((c) => c.getBoundingClientRect());
+    p.style.setProperty('--text-top', `${Math.min(...shown.map((c) => c.top)) - r.top}px`);
+    p.style.setProperty('--text-bottom', `${Math.max(...shown.map((c) => c.bottom)) - r.top}px`);
     return r.top + scrollY + r.height / 2;
   });
 };
@@ -561,6 +565,7 @@ track.addEventListener('click', (e) => {
     const pop = b.closest('.panel').querySelector('.qr-pop');
     pop.replaceChildren(qrImage(b.dataset.href, b.dataset.label), h('p', {}, b.dataset.label));
     pop.hidden = false;
+    measure();
   }
 });
 

@@ -12,12 +12,13 @@ A full-screen 3D stage sits behind the page and moves exactly as far as the page
 type are warm charcoal, off-white and amber, in Clash Grotesk and DM Mono.
 
 The centrepiece of the stage is still being chosen. All five candidates are built and animated, and the
-row at the bottom of the stage switches between them in place (or open `trace/?concept=1` to `5`):
+row at the bottom of the stage switches between them in place (or open `trace/?concept=1` to `5`).
+The page opens on design 2:
 
 | # | `concept` | What it is |
 | --- | --- | --- |
 | 1 | `devices` | A laptop and a phone, with the five layers as plates in front. The laptop shuts and the phone is put down when a project has no website or app. |
-| 2 | `ball` | The request is a ball on a track, rolling through one gate per layer as the page scrolls. |
+| 2 | `ball` | The request is a glowing ball on a track, rolling through one gate per layer as the page scrolls. Each project has its own gates, with its screens on poles above them. |
 | 3 | `printer` | One long paper tape. The request prints as a five-step receipt, then every project prints as a ticket. |
 | 4 | `phone` | One device with glass sheets for the other layers fanned out behind it. They fold away while it travels. |
 | 5 | `gallery` | Every project hangs in a row and the camera walks past. |

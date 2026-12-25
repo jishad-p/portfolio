@@ -522,18 +522,30 @@ body {
     justify-content: flex-start;
     padding-top: calc(var(--bar) + 4vh);
   }
-  /* The printer's paper runs the width of the stage, so the text sits on a dark column of its own. */
+  /* The ball's track and the printer's paper pass under the text, so the text gets a soft dark backing. */
+  .has-gl[data-concept='ball'] .panel:not(.panel--hero) {
+    justify-content: flex-start;
+    padding-top: calc(var(--bar) + 3vh);
+  }
+  .has-gl[data-concept='ball'] .panel:not(.panel--hero),
   .has-gl[data-concept='printer'] .panel:not(.panel--hero) {
     position: relative;
     isolation: isolate;
   }
+  .has-gl[data-concept='ball'] .panel:not(.panel--hero)::before,
   .has-gl[data-concept='printer'] .panel:not(.panel--hero)::before {
     content: '';
     position: absolute;
-    inset: 0 auto 0 0;
     z-index: -1;
-    width: calc(min(38vw, 31rem) + var(--m) * 3);
-    background: linear-gradient(90deg, rgba(27, 26, 24, 0.94) 82%, rgba(27, 26, 24, 0));
+    top: calc(var(--text-top, 0px) - 44px);
+    left: 0;
+    width: calc(min(38vw, 31rem) + var(--m) * 4);
+    height: calc(var(--text-bottom, 0px) - var(--text-top, 0px) + 88px);
+    background: rgba(27, 26, 24, 0.9);
+    -webkit-mask-image: linear-gradient(90deg, #000 80%, transparent), linear-gradient(180deg, transparent, #000 44px, #000 calc(100% - 44px), transparent);
+    mask-image: linear-gradient(90deg, #000 80%, transparent), linear-gradient(180deg, transparent, #000 44px, #000 calc(100% - 44px), transparent);
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
   }
   .has-gl.names-3d .panel--stop:not(.name-dom) .stop__name {
     position: absolute;

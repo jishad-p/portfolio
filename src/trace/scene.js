@@ -535,7 +535,7 @@ function buildBall(ctx) {
   const height = (x) => {
     const u = ((((x + STRIDE / 2) % STRIDE) + STRIDE) % STRIDE) - STRIDE / 2;
     const bump = (c, w, a) => a * Math.exp(-(((u - c) / w) ** 2));
-    return 0.42 + bump(-4.5, 0.85, 0.6) + bump(1.5, 0.85, 0.5) + bump(9.2, 1.3, 0.85);
+    return 0.42 + bump(-7.6, 0.9, 0.63) + bump(-1.5, 0.9, 0.58) + bump(4.5, 0.9, 0.83) + bump(8.9, 0.9, 0.5);
   };
   const from = -26;
   const to = length + 26;
@@ -613,21 +613,32 @@ function buildBall(ctx) {
 
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.27, 40, 28), new THREE.MeshStandardMaterial({ color: '#ffb300', emissive: AMBER, emissiveIntensity: 0.85, roughness: 0.25, metalness: 0.1 }));
   ball.castShadow = true;
-  const lamp = new THREE.PointLight(AMBER, 9, 5, 1.5);
-  ctx.scene.add(ball, lamp);
+  const lamp = new THREE.PointLight(AMBER, 11, 5.5, 1.5);
+  const halo = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: gradientTexture([[0, 'rgba(255,236,170,0.95)'], [0.25, 'rgba(255,186,25,0.5)'], [1, 'rgba(255,186,25,0)']]),
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      depthTest: false,
+      toneMapped: false,
+    }),
+  );
+  ctx.scene.add(ball, lamp, halo);
+  // At a project's stop the ball rests on the hill between the second and third gates.
+  const REST = -1.5;
   // Where the ball is for a given scroll position: gate by gate through the walkthrough, then steadily on.
   const KEYS = [
-    [0, -8.2],
+    [0, -7.9],
     [1, -7.6],
     [2, gates[0]],
     [3, gates[2]],
     [4, gates[3]],
     [5, gates[3]],
     [6, gates[4]],
-    [6.5, STRIDE * 0.5],
+    [6.5, STRIDE * 0.5 + REST],
   ];
   const ballX = (T) => {
-    if (T >= 6.5) return Math.min(STRIDE * (T - 6), length + 7);
+    if (T >= 6.5) return Math.min(STRIDE * (T - 6) + REST, length + 4.5);
     for (let i = 0; i < KEYS.length - 1; i++) if (T <= KEYS[i + 1][0]) return lerp(KEYS[i][1], KEYS[i + 1][1], ease(span(KEYS[i][0], KEYS[i + 1][0], T)));
     return 0;
   };
@@ -638,12 +649,12 @@ function buildBall(ctx) {
     names: null,
     railZ: null,
     poses: {
-      hero: { dir: [-0.6, 0.24, 0.77], dist: 31, aim: [-1.0, 5.3, 0] },
-      demo: { dir: [-0.66, 0.2, 0.72], dist: 27.5, aim: [-2.5, 2.4, 0] },
-      close: { dir: [-0.66, 0.2, 0.72], dist: 25.5, aim: [-2.2, 2.2, 0] },
-      ride: { dir: [-0.66, 0.2, 0.72], dist: 27.5, aim: [-2.5, 2.4, 0] },
-      rideB: { dir: [-0.58, 0.22, 0.78], dist: 28, aim: [-2.6, 2.4, 0] },
-      outro: { dir: [-0.5, 0.26, 0.82], dist: 28, aim: [-3.8, 2.6, 0] },
+      hero: { dir: [-0.62, 0.22, 0.75], dist: 33, aim: [-2.0, 4.9, 0] },
+      demo: { dir: [-0.66, 0.2, 0.72], dist: 24.8, aim: [-1.2, 2.5, 0] },
+      close: { dir: [-0.62, 0.2, 0.76], dist: 23, aim: [-0.4, 2.3, 0] },
+      ride: { dir: [-0.66, 0.2, 0.72], dist: 24.8, aim: [-1.2, 2.5, 0] },
+      rideB: { dir: [-0.6, 0.21, 0.77], dist: 25, aim: [-1.3, 2.5, 0] },
+      outro: { dir: [-0.56, 0.24, 0.8], dist: 26, aim: [-2.6, 2.7, 0] },
     },
     showQR: () => false,
     // The answer coming back to the phone, during the fourth step of the walkthrough.
@@ -658,10 +669,12 @@ function buildBall(ctx) {
       ball.position.set(x, y, zT);
       ball.rotation.z = -x / 0.27;
       lamp.position.set(x, y + 0.2, zT + 0.4);
+      halo.position.set(x, y, zT);
+      halo.scale.setScalar(1.5 * (1 + Math.sin(performance.now() / 300) * (s.still ? 0 : 0.05)));
       trailGeo.setDrawRange(0, Math.floor((trailCount * span(from, to, x)) / 6) * 6);
       // The set belongs to the nearest project; it is under the floor exactly when that changes.
       const station = s.ride.station * STRIDE;
-      const lift = s.T < 6 ? 1 : 1 - ease(span(0.3, 0.47, Math.abs(x - station) / STRIDE));
+      const lift = s.T < 6 ? 1 : 1 - ease(span(0.3, 0.47, Math.abs(x - REST - station) / STRIDE));
       set.position.set(station, -(1 - lift) * 6.2, 0);
       set.visible = lift > 0.001;
       let near = null;
