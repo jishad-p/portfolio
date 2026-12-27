@@ -18,7 +18,7 @@ switches between them (or open `trace/?scene=desert`, `green` or `city`):
 | Scene | What is in it |
 | --- | --- |
 | Desert | Sand with wind ripples, dunes, date palms, scrub and a far ridge of mountains |
-| Green | Meadow hills, firs and round-crowned trees, bushes, wild flowers, a field fence and mountains |
+| Green | A blue sky with clouds over layered far ranges; wooded hills; broad-leaved trees, firs and poplars; a roadside with gravel shoulders, grass tufts, marker posts, a fence, power lines, hay bales and farmhouses |
 | City | A paved plaza with street trees and lamps, low blocks behind it and towers on the horizon; windows light up at dusk and night |
 
 Each scenery has its own colours for morning, dusk and night (`LOOKS` in `world.js`).

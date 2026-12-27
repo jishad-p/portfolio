@@ -301,7 +301,7 @@ body {
   top: 26vh;
   left: var(--m);
   right: var(--m);
-  z-index: 0;
+  z-index: 2;
   font-family: var(--display);
   font-size: clamp(2.6rem, 9.55vw, 13rem);
   font-weight: 500;
@@ -597,12 +597,16 @@ body {
     padding-top: calc(var(--bar) + 3vh);
   }
   .has-gl .panel[data-style='ball']:not(.panel--hero),
-  .has-gl .panel[data-style='printer']:not(.panel--hero) {
+  .has-gl .panel[data-style='printer']:not(.panel--hero),
+  [data-sky='morning'][data-scene='green'].has-gl .panel:not(.panel--hero):not(.panel--drive),
+  [data-sky='morning'][data-scene='city'].has-gl .panel:not(.panel--hero):not(.panel--drive) {
     position: relative;
     isolation: isolate;
   }
   .has-gl .panel[data-style='ball']:not(.panel--hero)::before,
-  .has-gl .panel[data-style='printer']:not(.panel--hero)::before {
+  .has-gl .panel[data-style='printer']:not(.panel--hero)::before,
+  [data-sky='morning'][data-scene='green'].has-gl .panel:not(.panel--hero):not(.panel--drive)::before,
+  [data-sky='morning'][data-scene='city'].has-gl .panel:not(.panel--hero):not(.panel--drive)::before {
     content: '';
     position: absolute;
     z-index: -1;
@@ -1041,10 +1045,15 @@ body {
   .bar__status {
     display: none;
   }
+  /* The name sits between the scene and the text sheet, clear of the buttons at the top right. */
   .name {
-    top: calc(var(--bar) + 4vh);
-    font-size: clamp(2.4rem, 13vw, 5rem);
+    top: 51vh;
+    top: 51svh;
+    font-size: clamp(2.2rem, 11.5vw, 4.4rem);
     white-space: normal;
+  }
+  .no-gl .name {
+    font-size: clamp(2.4rem, 13vw, 5rem);
   }
   .stage::before {
     background: linear-gradient(180deg, rgba(9, 11, 18, 0.8) 0, rgba(9, 11, 18, 0) 150px);
@@ -1207,6 +1216,10 @@ body {
 [data-sky='morning'] .stage::after {
   opacity: 0.05;
 }
+/* Paragraphs are a soft grey on the dark stage; by day they need to be dark. */
+[data-sky='morning'] .show .body {
+  color: #37322a;
+}
 /* A pale halo keeps dark text readable where it crosses a palm or a screen. */
 [data-sky='morning'] .show .panel,
 [data-sky='morning'] .show .foot,
@@ -1259,8 +1272,49 @@ body {
   }
 }
 [data-scene='green'][data-sky='morning'] .show {
-  background: linear-gradient(180deg, #4a93dc 0%, #9cc9ea 18%, #d6e8ea 27%, #eef3df 29.5%, #86b85e 30%, #7cae52 62%, #6fa049 100%);
+  background: linear-gradient(180deg, #2f7fd8 0%, #58a5e8 14%, #8cc5f2 24%, #d6ecf9 29.5%, #7fae54 30%, #7aa651 62%, #6c9a47 100%);
 }
 [data-scene='city'][data-sky='morning'] .show {
   background: linear-gradient(180deg, #5d98d4 0%, #a2c6e5 18%, #dbe4ea 27%, #f3ead8 29.5%, #bebbb2 30%, #b6b3aa 62%, #a9a69d 100%);
+}
+
+/* The green scenery has a blue sky by day, so the top of the stage is left clear and the bar's text carries a halo instead. */
+[data-scene='green'][data-sky='morning'] .stage::before {
+  background:
+    linear-gradient(180deg, rgba(240, 248, 255, 0.3) 0, rgba(240, 248, 255, 0) 130px),
+    linear-gradient(0deg, rgba(247, 241, 229, 0.5) 0, rgba(247, 241, 229, 0) 70px),
+    linear-gradient(90deg, rgba(247, 241, 229, 0.34) 0, rgba(247, 241, 229, 0.2) 24%, rgba(247, 241, 229, 0) 44%);
+}
+[data-scene='green'][data-sky='morning']:not(.on-paper):not([data-mode='brief']) .bar::before {
+  background: none;
+}
+[data-scene='green'][data-sky='morning']:not(.on-paper):not([data-mode='brief']) .bar {
+  text-shadow:
+    0 0 2px rgba(240, 248, 255, 0.95),
+    0 0 12px rgba(240, 248, 255, 0.9),
+    0 0 24px rgba(240, 248, 255, 0.6);
+}
+@media (max-width: 820px) {
+  [data-scene='green'][data-sky='morning'] .stage::before {
+    background: linear-gradient(180deg, rgba(240, 248, 255, 0.3) 0, rgba(240, 248, 255, 0) 120px);
+  }
+}
+
+/* By day the woods and the buildings stand behind the text, so it gets a pale backing of its own. */
+@media (min-width: 821px) {
+  [data-sky='morning'][data-scene='green'].has-gl .panel:not(.panel--hero):not(.panel--drive)::before,
+  [data-sky='morning'][data-scene='city'].has-gl .panel:not(.panel--hero):not(.panel--drive)::before {
+    background: rgba(246, 248, 240, 0.84);
+  }
+  [data-sky='morning'][data-scene='green'].has-gl .panel[data-style='ball']:not(.panel--hero)::before,
+  [data-sky='morning'][data-scene='green'].has-gl .panel[data-style='printer']:not(.panel--hero)::before,
+  [data-sky='morning'][data-scene='city'].has-gl .panel[data-style='ball']:not(.panel--hero)::before,
+  [data-sky='morning'][data-scene='city'].has-gl .panel[data-style='printer']:not(.panel--hero)::before {
+    background: rgba(246, 248, 240, 0.95);
+  }
+  [data-sky='morning'][data-scene='green'].has-gl .hero__intro,
+  [data-sky='morning'][data-scene='city'].has-gl .hero__intro {
+    background: rgba(246, 248, 240, 0.8);
+    box-shadow: 0 0 26px 26px rgba(246, 248, 240, 0.8);
+  }
 }

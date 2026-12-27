@@ -28,6 +28,19 @@ function random(seed) {
   };
 }
 
+// Smooth one-dimensional noise, for the outline of far hills.
+function wavy(seed) {
+  const r = random(seed);
+  const points = Array.from({ length: 512 }, () => r());
+  const at = (x) => {
+    const i = Math.floor(x);
+    const a = points[((i % 512) + 512) % 512];
+    const b = points[(((i + 1) % 512) + 512) % 512];
+    return a + (b - a) * ease(x - i);
+  };
+  return (x) => at(x) * 0.55 + at(x * 2.3 + 17) * 0.28 + at(x * 5.1 + 41) * 0.17;
+}
+
 // The light at each time of day, whatever the scenery. `sunAt` is where the sun stands, measured from what the camera looks at.
 const LIGHT = {
   morning: { sun: '#fff0d6', sunPower: 3.1, sunAt: [-12, 21, -11], skyPower: 1.05, fill: 0.5, disc: 'rgba(255,251,238,', fogRange: [70, 250] },
@@ -63,14 +76,18 @@ const LOOKS = {
   },
   green: {
     morning: {
-      sky: [[0, '#b7d0a6'], [0.27, '#cfe2c4'], [0.283, '#f0f4e0'], [0.31, '#d0e7f2'], [0.4, '#a6d0ee'], [0.62, '#77b3e6'], [1, '#4590dc']],
-      fog: '#d5e2d6',
-      above: '#c6e0ff',
-      below: '#7fa35c',
-      ground: '#7cae52',
-      hills: ['#68a046', '#8ec466'],
-      ridge: ['#7fa1b4', '#9bb8c4'],
-      asphalt: '#2c2d32',
+      sky: [[0, '#a9cc96'], [0.27, '#cfe6d6'], [0.283, '#e3f3fc'], [0.3, '#bfe0f8'], [0.36, '#8cc5f2'], [0.5, '#58a5e8'], [0.72, '#3585da'], [1, '#2470cc']],
+      fog: '#cfe3ee',
+      fogRange: [85, 270],
+      above: '#bcdcff',
+      below: '#6f9a4e',
+      ground: '#7aa651',
+      hills: ['#5f9440', '#7fb357', '#96c066', '#6ea24a', '#89b65a'],
+      ridge: ['#4f8660', '#7ba59c', '#a9c8dc'],
+      cloud: '#ffffff',
+      cloudPower: 0.96,
+      shoulder: '#a79e8a',
+      asphalt: '#3a3b40',
     },
     dusk: {
       sky: [[0, '#2a3028'], [0.27, '#414637'], [0.283, '#f4b06a'], [0.3, '#d97c57'], [0.34, '#7d5068'], [0.44, '#33385c'], [0.66, '#141d38'], [1, '#090f1e']],
@@ -78,11 +95,26 @@ const LOOKS = {
       above: '#8a98c0',
       below: '#26301f',
       ground: '#48653c',
-      hills: ['#3c5a31', '#557542'],
-      ridge: ['#2c3548', '#3a4356'],
+      hills: ['#3c5a31', '#4c6b3b', '#557542', '#43613a'],
+      ridge: ['#232f26', '#2c3548', '#444b68'],
+      cloud: '#f3ab8c',
+      cloudPower: 0.6,
+      shoulder: '#4c463d',
       asphalt: '#17181c',
     },
-    night: { sky: NIGHT_SKY, fog: '#1b2330', above: '#5f6ea0', below: '#17201c', ground: '#48653c', hills: ['#3c5a31', '#557542'], ridge: ['#2c3548', '#3a4356'], asphalt: '#17181c' },
+    night: {
+      sky: NIGHT_SKY,
+      fog: '#1b2330',
+      above: '#5f6ea0',
+      below: '#17201c',
+      ground: '#48653c',
+      hills: ['#3c5a31', '#4c6b3b', '#557542', '#43613a'],
+      ridge: ['#141d17', '#1c2436', '#2a3352'],
+      cloud: '#3b476e',
+      cloudPower: 0.55,
+      shoulder: '#34322e',
+      asphalt: '#17181c',
+    },
   },
   city: {
     morning: {
@@ -160,18 +192,29 @@ export function buildEnvironment(scene, lo, hi, kind = 'desert') {
       pc.stroke();
     }
   } else if (kind === 'green') {
+    // Grass: soft patches of lighter and darker growth, then thousands of short blades over them.
     const spot = random(3);
-    for (let i = 0; i < 90; i++) {
-      pc.fillStyle = spot() < 0.5 ? 'rgba(20,50,15,0.07)' : 'rgba(255,255,200,0.06)';
+    for (let i = 0; i < 60; i++) {
+      pc.fillStyle = spot() < 0.5 ? 'rgba(20,60,15,0.06)' : 'rgba(240,255,170,0.07)';
       const x = spot() * 256;
       const y = spot() * 256;
-      const r = 8 + spot() * 26;
+      const r = 10 + spot() * 30;
       // Drawn four times over, so each patch carries across the edges of the tile.
       for (const dx of [0, 256]) for (const dy of [0, 256]) {
         pc.beginPath();
-        pc.ellipse(x - dx, y - dy, r * 1.6, r * 0.6, 0, 0, Math.PI * 2);
+        pc.ellipse(x - dx, y - dy, r * 1.5, r * 0.7, 0, 0, Math.PI * 2);
         pc.fill();
       }
+    }
+    pc.lineWidth = 1;
+    for (let i = 0; i < 5200; i++) {
+      const x = spot() * 256;
+      const y = spot() * 256;
+      pc.strokeStyle = ['rgba(25,70,20,0.2)', 'rgba(235,250,160,0.2)', 'rgba(60,110,40,0.18)', 'rgba(255,255,255,0.12)'][i % 4];
+      pc.beginPath();
+      pc.moveTo(x, y);
+      pc.lineTo(x + (spot() - 0.5) * 3, y - 2 - spot() * 4);
+      pc.stroke();
     }
   } else {
     pc.strokeStyle = 'rgba(20,20,25,0.08)';
@@ -188,7 +231,7 @@ export function buildEnvironment(scene, lo, hi, kind = 'desert') {
   const patternMap = new THREE.CanvasTexture(pattern);
   patternMap.colorSpace = THREE.SRGBColorSpace;
   patternMap.wrapS = patternMap.wrapT = THREE.RepeatWrapping;
-  patternMap.repeat.set(length / 11, 42);
+  patternMap.repeat.set(length / (kind === 'green' ? 5 : 11), kind === 'green' ? 92 : 42);
   patternMap.anisotropy = 8;
   const earth = new THREE.MeshStandardMaterial({ color: '#75583e', map: patternMap, roughness: 1, metalness: 0 });
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(length, 460), earth);
@@ -228,14 +271,19 @@ export function buildEnvironment(scene, lo, hi, kind = 'desert') {
     const colors = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) colors.set([c.r, c.g, c.b], i * 3);
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    return geo.toNonIndexed();
+    return geo.index ? geo.toNonIndexed() : geo;
   };
   const parts = (...list) => mergeGeometries(list.map(([geo, color]) => paint(geo, color)));
   const moved = (geo, x, y, z) => geo.translate(x, y, z);
-  const planted = (geo, spots) => {
-    const mesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }), spots.length);
-    spots.forEach(([x, z, s, turn], i) => place(mesh, i, x, 0, z, s, s, s, turn));
-    mesh.castShadow = true;
+  // Plants copies of one shape. `ground` gives the height of the land under each, and `varied` gives each its own cast of green.
+  const planted = (geo, spots, { ground, varied, shadows = true, twoSided = false } = {}) => {
+    const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true, side: twoSided ? THREE.DoubleSide : THREE.FrontSide });
+    const mesh = new THREE.InstancedMesh(geo, material, spots.length);
+    spots.forEach(([x, z, s, turn], i) => {
+      place(mesh, i, x, ground ? ground(x, z) - 0.05 : 0, z, s, s, s, turn);
+      if (varied) mesh.setColorAt(i, tint.setRGB(0.84 + rnd() * 0.24, 0.88 + rnd() * 0.18, 0.78 + rnd() * 0.26));
+    });
+    mesh.castShadow = shadows;
     group.add(mesh);
     return mesh;
   };
@@ -255,15 +303,19 @@ export function buildEnvironment(scene, lo, hi, kind = 'desert') {
   const hills = () => {
     const count = Math.round(length / 6);
     const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 28, 12), plain(), count);
+    const list = [];
     for (let i = 0; i < count; i++) {
       const sz = 6 + rnd() * 14;
       const z = -(6.5 + sz) - rnd() * rnd() * 150;
       const sy = 0.9 + rnd() * 2.6 + (-z / 150) * 4;
-      place(mesh, i, left + rnd() * length, -sy * 0.42, z, 11 + rnd() * 28, sy, sz, (rnd() - 0.5) * 0.5);
+      const hill = [left + rnd() * length, -sy * 0.42, z, 11 + rnd() * 28, sy, sz, (rnd() - 0.5) * 0.5];
+      place(mesh, i, ...hill);
+      list.push(hill);
     }
     mesh.receiveShadow = true;
     group.add(mesh);
     shaded(mesh, 'hills');
+    return list;
   };
   // A far ridge of mountains.
   const mountains = () => {
@@ -320,46 +372,269 @@ export function buildEnvironment(scene, lo, hi, kind = 'desert') {
   }
 
   if (kind === 'green') {
-    hills();
-    mountains();
-    // Woods: firs and round-crowned trees, in clumps.
-    const fir = parts(
-      [moved(new THREE.CylinderGeometry(0.08, 0.12, 0.9, 6), 0, 0.45, 0), '#4a3526'],
-      [moved(new THREE.ConeGeometry(0.95, 1.5, 7), 0, 1.45, 0), '#2c5a35'],
-      [moved(new THREE.ConeGeometry(0.75, 1.3, 7), 0, 2.25, 0), '#32663c'],
-      [moved(new THREE.ConeGeometry(0.5, 1.1, 7), 0, 3.0, 0), '#387243'],
+    const land = hills();
+    // How high the ground stands at a point: the top of the tallest hill there, or the flat field.
+    const heightAt = (x, z) => {
+      let top = 0;
+      for (const [cx, cy, cz, sx, sy, sz, turn] of land) {
+        const dx = x - cx;
+        const dz = z - cz;
+        if (Math.abs(dx) > sx + sz || Math.abs(dz) > sx + sz) continue;
+        const u = (dx * Math.cos(turn) - dz * Math.sin(turn)) / sx;
+        const w = (dx * Math.sin(turn) + dz * Math.cos(turn)) / sz;
+        const inside = 1 - u * u - w * w;
+        if (inside > 0) top = Math.max(top, cy + sy * Math.sqrt(inside));
+      }
+      return top;
+    };
+    const onLand = { ground: heightAt, varied: true };
+    const mixed = (from, to, t) => new THREE.Color(from).lerp(new THREE.Color(to), Math.min(1, Math.max(0, t)));
+
+    // Far ranges: three outlines, each paler than the one in front. They are kept low, so the sky shows above them.
+    [[-150, 1.8, 4.4, 21], [-186, 3, 6.4, 22], [-226, 4.6, 9, 23]].forEach(([z, base, amp, seed], layer) => {
+      const steps = Math.round(length / 2.5);
+      const geo = new THREE.PlaneGeometry(length, 1, steps, 1);
+      const p = geo.attributes.position;
+      const outline = wavy(seed);
+      for (let i = 0; i <= steps; i++) {
+        p.setY(i, base + amp * outline((i / steps) * length * 0.016));
+        p.setY(i + steps + 1, -3);
+      }
+      const colour = new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false });
+      const range = new THREE.Mesh(geo, colour);
+      range.position.set(mid, 0, z);
+      group.add(range);
+      recolour.push((look) => colour.color.set(look.ridge[layer]));
+    });
+
+    // Clouds, low over the far ranges.
+    const cloudMaps = [5, 9].map((seed) => {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 128;
+      const x = c.getContext('2d');
+      const r = random(seed);
+      for (let i = 0; i < 11; i++) {
+        const cx = 50 + r() * 156;
+        const cy = 76 - r() * 30 - (1 - Math.abs(cx - 128) / 90) * 12;
+        const size = 24 + r() * 26;
+        const puff = x.createRadialGradient(cx, cy, 0, cx, cy, size);
+        puff.addColorStop(0, 'rgba(255,255,255,0.95)');
+        puff.addColorStop(0.55, 'rgba(255,255,255,0.6)');
+        puff.addColorStop(1, 'rgba(255,255,255,0)');
+        x.fillStyle = puff;
+        x.fillRect(0, 0, 256, 128);
+      }
+      // A flat underside, the way real cumulus sits on the air below it.
+      x.globalCompositeOperation = 'destination-out';
+      const under = x.createLinearGradient(0, 78, 0, 104);
+      under.addColorStop(0, 'rgba(0,0,0,0)');
+      under.addColorStop(1, 'rgba(0,0,0,1)');
+      x.fillStyle = under;
+      x.fillRect(0, 78, 256, 50);
+      const map = new THREE.CanvasTexture(c);
+      map.colorSpace = THREE.SRGBColorSpace;
+      return map;
+    });
+    const cloudMats = cloudMaps.map((map) => new THREE.SpriteMaterial({ map, fog: false, depthWrite: false, transparent: true, toneMapped: false }));
+    for (let i = 0; i < Math.round(length / 34); i++) {
+      const cloud = new THREE.Sprite(cloudMats[i % 2]);
+      const w = 42 + rnd() * 46;
+      cloud.scale.set(w, w * 0.42, 1);
+      cloud.position.set(left - 60 + rnd() * (length + 120), 11 + rnd() * 13, -262 - rnd() * 22);
+      cloud.renderOrder = -5;
+      group.add(cloud);
+    }
+    recolour.push((look) => {
+      for (const m of cloudMats) {
+        m.color.set(look.cloud);
+        m.opacity = look.cloudPower;
+      }
+    });
+
+    // A broad-leaved tree: a trunk, a few boughs, and a crown built from many small clusters of leaves.
+    const leafy = (seed, rx, ry, cy, count, greens, bark) => {
+      const r = random(seed);
+      const list = [[moved(new THREE.CylinderGeometry(0.09 * rx, 0.2, cy, 8), 0, cy / 2, 0), bark]];
+      for (let i = 0; i < 4; i++) {
+        const bough = new THREE.CylinderGeometry(0.03, 0.075, ry * 0.9, 5);
+        bough.translate(0, ry * 0.45, 0);
+        bough.rotateZ(0.35 + r() * 0.5 * Math.min(1, rx));
+        bough.rotateY(i * 1.6 + r());
+        bough.translate(0, cy - ry * 0.8, 0);
+        list.push([bough, bark]);
+      }
+      for (let i = 0; i < count; i++) {
+        const around = r() * Math.PI * 2;
+        const up = r() * 2 - 1;
+        const out = 0.5 + r() * 0.55;
+        const wide = Math.sqrt(1 - up * up);
+        const leaf = new THREE.IcosahedronGeometry((0.3 + r() * 0.26) * Math.min(1.25, 0.6 + rx * 0.5), 1);
+        leaf.scale(1, 0.78 + r() * 0.3, 1);
+        leaf.rotateX(r() * 6);
+        leaf.rotateY(r() * 6);
+        leaf.translate(Math.cos(around) * wide * rx * out, cy + up * ry * out, Math.sin(around) * wide * rx * out);
+        // Leaves near the top catch the light; those underneath are in shade.
+        list.push([leaf, mixed(greens[0], greens[1], 0.5 + up * 0.45 + (r() - 0.5) * 0.35)]);
+      }
+      return parts(...list);
+    };
+    // A fir: a straight trunk and eight skirts of boughs with ragged edges, darker towards the ground.
+    const fir = (seed) => {
+      const r = random(seed);
+      const list = [[moved(new THREE.CylinderGeometry(0.06, 0.13, 1.5, 7), 0, 0.75, 0), '#473524']];
+      for (let i = 0; i < 8; i++) {
+        const t = i / 7;
+        const bough = new THREE.ConeGeometry(1.15 * (1 - t * 0.82), 0.98, 12, 1, true);
+        const p = bough.attributes.position;
+        for (let j = 0; j < p.count; j++) {
+          if (p.getY(j) > 0) continue;
+          const long = Math.round((Math.atan2(p.getZ(j), p.getX(j)) / (Math.PI * 2)) * 12 + 12) % 2 === 0;
+          p.setXYZ(j, p.getX(j) * (long ? 1 : 0.72), p.getY(j) - (long ? 0.14 : 0), p.getZ(j) * (long ? 1 : 0.72));
+        }
+        bough.computeVertexNormals();
+        bough.rotateY(r() * 6);
+        bough.translate(0, 1.05 + i * 0.47, 0);
+        list.push([bough, mixed('#1d4529', '#3f7c46', t * 0.8 + r() * 0.2)]);
+      }
+      return parts(...list);
+    };
+    // Woods beside the road: two shapes of each kind, so no two neighbours are the same tree.
+    planted(leafy(31, 1.5, 1.25, 2.7, 24, ['#2f6a2c', '#74ae4a'], '#4b3828'), clumps(34, 9, 26, 2), onLand);
+    planted(leafy(32, 1.25, 1.45, 3.0, 22, ['#356f33', '#86b657'], '#4b3828'), clumps(40, 10, 28, 2), onLand);
+    planted(leafy(33, 0.55, 1.9, 3.1, 18, ['#3d7a35', '#9bc46a'], '#d8d3c4'), clumps(36, 9, 30, 3), onLand);
+    planted(fir(41), clumps(22, 9, 32, 4), { ...onLand, twoSided: true });
+    planted(fir(42), clumps(26, 10, 34, 3), { ...onLand, twoSided: true });
+    // Woods on the hills beyond: simpler trees, a great many of them, standing on the slopes.
+    const farFir = parts(
+      [moved(new THREE.ConeGeometry(0.8, 2.6, 6), 0, 1.7, 0), '#28573a'],
+      [moved(new THREE.ConeGeometry(0.55, 1.6, 6), 0, 2.9, 0), '#316a42'],
+      [moved(new THREE.CylinderGeometry(0.07, 0.1, 0.5, 5), 0, 0.25, 0), '#473524'],
     );
-    planted(fir, clumps(13, 8, 34, 5));
-    planted(roundTree(), clumps(16, 9, 30, 3));
-    // Bushes, and wild flowers near the road.
-    const count = Math.round(length / 2);
+    const farLeaf = parts(
+      [moved(new THREE.IcosahedronGeometry(1, 1), 0, 2.0, 0), '#3f7d36'],
+      [moved(new THREE.IcosahedronGeometry(0.72, 1), 0.5, 1.6, 0.2), '#34702f'],
+      [moved(new THREE.IcosahedronGeometry(0.6, 1), -0.45, 2.5, -0.2), '#55964a'],
+      [moved(new THREE.CylinderGeometry(0.09, 0.13, 1.1, 5), 0, 0.55, 0), '#473524'],
+    );
+    const woods = [[], []];
+    for (let i = 0; i < Math.round(length / 6.5); i++) {
+      const cx = left + rnd() * length;
+      const cz = -17 - rnd() * 128;
+      const spread = 5 + rnd() * 9;
+      const mostly = rnd() < 0.5 ? 0 : 1;
+      for (let j = 0; j < 6 + rnd() * 14; j++) woods[rnd() < 0.8 ? mostly : 1 - mostly].push([cx + (rnd() - 0.5) * 2 * spread, cz + (rnd() - 0.5) * spread, 0.7 + rnd() * 0.9, rnd() * 6]);
+    }
+    planted(farFir, woods[0], { ...onLand, shadows: false });
+    planted(farLeaf, woods[1], { ...onLand, shadows: false });
+
+    // Tufts of long grass: thick along the near side of the road, thinning out across the fields.
+    const blades = [];
+    for (let i = 0; i < 6; i++) {
+      const blade = new THREE.ConeGeometry(0.03, 0.32 + (i % 3) * 0.09, 3, 1, true);
+      blade.translate(0, 0.17, 0);
+      blade.rotateZ(((i % 3) - 1) * 0.42);
+      blade.rotateY(i * 1.05);
+      blades.push([blade, i % 2 ? '#5b9639' : '#8cbc54']);
+    }
+    const tufts = [];
+    for (let i = 0; i < Math.round(length * 5.5); i++) {
+      const near = rnd() < 0.42;
+      tufts.push([left + rnd() * length, near ? ROAD_Z + 1.12 + rnd() * rnd() * 6 : -4.2 - rnd() * rnd() * 34, 0.6 + rnd() * 0.9, rnd() * 6]);
+    }
+    planted(parts(...blades), tufts, { ...onLand, shadows: false, twoSided: true });
+    // Bushes, and wild flowers in drifts.
+    const count = Math.round(length / 2.2);
     const bushes = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), plain(true), count);
     for (let i = 0; i < count; i++) {
       const s = 0.2 + rnd() * 0.5;
       const front = rnd() < 0.15;
-      place(bushes, i, left + rnd() * length, s * 0.3, front ? ROAD_Z + 1.6 + rnd() * 3 : -4.5 - rnd() * 44, s * (1 + rnd() * 0.6), s * 0.75, s, rnd() * 6);
+      const x = left + rnd() * length;
+      const z = front ? ROAD_Z + 1.8 + rnd() * 3 : -4.5 - rnd() * 44;
+      place(bushes, i, x, heightAt(x, z) + s * 0.3, z, s * (1 + rnd() * 0.6), s * 0.75, s, rnd() * 6);
       bushes.setColorAt(i, tint.set(rnd() < 0.6 ? '#3f7a34' : '#4f8f3f').multiplyScalar(0.8 + rnd() * 0.4));
     }
     bushes.castShadow = true;
-    const flowerCount = Math.round(length * 1.6);
+    const flowerCount = Math.round(length * 2.2);
     const flowers = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), plain(true), flowerCount);
+    let drift = [0, 0];
     for (let i = 0; i < flowerCount; i++) {
-      const front = rnd() < 0.3;
-      place(flowers, i, left + rnd() * length, 0.07, front ? ROAD_Z + 1.2 + rnd() * 3.4 : -4 - rnd() * rnd() * 26, 0.07, 0.07, 0.07);
-      flowers.setColorAt(i, tint.set(['#ffd24a', '#f6f2e6', '#ff9d5c', '#f6f2e6'][i % 4]));
+      if (i % 14 === 0) drift = [left + rnd() * length, rnd() < 0.35 ? ROAD_Z + 1.4 + rnd() * 3 : -4.5 - rnd() * rnd() * 26];
+      const x = drift[0] + (rnd() - 0.5) * 3.2;
+      const z = drift[1] + (rnd() - 0.5) * 1.6;
+      const s = 0.05 + rnd() * 0.04;
+      place(flowers, i, x, heightAt(x, z) + 0.2 + rnd() * 0.12, z, s, s, s);
+      flowers.setColorAt(i, tint.set(['#ffd24a', '#f6f2e6', '#ff9d5c', '#f6f2e6', '#c9a0e6'][Math.floor(i / 14) % 5]));
     }
+    group.add(bushes, flowers);
+
+    // The roadside: gravel shoulders, marker posts on the near side, and a line of poles and wires across the fields.
+    const gravel = new THREE.MeshStandardMaterial({ color: '#a79e8a', roughness: 1 });
+    for (const dz of [-ROAD_W / 2 - 0.2, ROAD_W / 2 + 0.2]) {
+      const shoulder = new THREE.Mesh(new THREE.PlaneGeometry(length, 0.44), gravel);
+      shoulder.rotation.x = -Math.PI / 2;
+      shoulder.position.set(mid, 0.009, ROAD_Z + dz);
+      shoulder.receiveShadow = true;
+      group.add(shoulder);
+    }
+    recolour.push((look) => gravel.color.set(look.shoulder));
+    const markers = [];
+    for (let x = left; x < left + length; x += 7.5) markers.push([x, ROAD_Z + ROAD_W / 2 + 0.62, 1, 0]);
+    planted(parts([moved(new THREE.BoxGeometry(0.08, 0.62, 0.05), 0, 0.31, 0), '#ece9df'], [moved(new THREE.BoxGeometry(0.085, 0.13, 0.055), 0, 0.47, 0), '#ff9a1f']), markers);
+    const poles = [];
+    for (let x = left; x < left + length; x += 21) poles.push([x, -10.5, 1, 0]);
+    planted(
+      parts(
+        [moved(new THREE.CylinderGeometry(0.07, 0.1, 6.4, 7), 0, 3.2, 0), '#5a4a3a'],
+        [moved(new THREE.BoxGeometry(0.09, 0.09, 1.3), 0, 6.05, 0), '#5a4a3a'],
+        [moved(new THREE.CylinderGeometry(0.035, 0.035, 0.16, 6), 0, 6.17, 0.5), '#cfd6da'],
+        [moved(new THREE.CylinderGeometry(0.035, 0.035, 0.16, 6), 0, 6.17, -0.5), '#cfd6da'],
+      ),
+      poles,
+    );
+    const wire = [];
+    for (const [x] of poles)
+      for (const dz of [-0.5, 0.5])
+        for (let k = 0; k < 10; k++) {
+          const sag = (t) => 6.24 - 0.62 * 4 * t * (1 - t);
+          wire.push(x + (k / 10) * 21, sag(k / 10), -10.5 + dz, x + ((k + 1) / 10) * 21, sag((k + 1) / 10), -10.5 + dz);
+        }
+    const wires = new THREE.BufferGeometry();
+    wires.setAttribute('position', new THREE.Float32BufferAttribute(wire, 3));
+    group.add(new THREE.LineSegments(wires, new THREE.LineBasicMaterial({ color: '#2c2a28', transparent: true, opacity: 0.7 })));
     // A field fence, well behind everything that stands beside the road.
-    const wood = new THREE.MeshStandardMaterial({ color: '#7a6750', roughness: 0.95 });
-    const postCount = Math.floor(length / 2.6);
-    const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.95, 0.1), wood, postCount);
-    for (let i = 0; i < postCount; i++) posts.setMatrixAt(i, m4.makeTranslation(left + i * 2.6, 0.47, -7));
-    posts.castShadow = true;
-    group.add(bushes, flowers, posts);
-    for (const y of [0.42, 0.78]) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(length, 0.07, 0.05), wood);
-      rail.position.set(mid, y, -6.95);
-      group.add(rail);
-    }
+    const fence = [];
+    for (let x = left; x < left + length; x += 2.6) fence.push([x, -7, 1, 0]);
+    planted(parts([moved(new THREE.BoxGeometry(0.11, 1.0, 0.11), 0, 0.5, 0), '#7a6750'], [moved(new THREE.BoxGeometry(2.6, 0.08, 0.05), 1.3, 0.8, 0.04), '#84715a'], [moved(new THREE.BoxGeometry(2.6, 0.08, 0.05), 1.3, 0.44, 0.04), '#7d6a53']), fence);
+
+    // In the fields: round bales of hay, and a farmhouse or a barn here and there.
+    const bales = [];
+    for (let i = 0; i < Math.round(length / 16); i++) bales.push([left + rnd() * length, -12 - rnd() * 34, 0.9 + rnd() * 0.3, rnd() * 3]);
+    const bale = new THREE.CylinderGeometry(0.6, 0.6, 1.05, 14);
+    bale.rotateZ(Math.PI / 2);
+    planted(parts([moved(bale, 0, 0.6, 0), '#d9c27c']), bales, { ground: heightAt });
+    const roof = (w, d, h, y) => {
+      const g = new THREE.ConeGeometry(0.72, h, 4);
+      g.rotateY(Math.PI / 4);
+      g.scale(w, 1, d);
+      return moved(g, 0, y + h / 2, 0);
+    };
+    const house = parts(
+      [moved(new THREE.BoxGeometry(3.2, 2.1, 2.6), 0, 1.05, 0), '#f0e9db'],
+      [roof(3.6, 3.0, 1.3, 2.1), '#a6533a'],
+      [moved(new THREE.BoxGeometry(0.4, 0.9, 0.4), 0.9, 3.0, 0), '#b9684c'],
+      [moved(new THREE.BoxGeometry(0.6, 1.1, 0.05), -0.5, 0.55, 1.31), '#5a4636'],
+      [moved(new THREE.BoxGeometry(0.6, 0.6, 0.05), 0.75, 1.25, 1.31), '#6f8fa8'],
+    );
+    const barn = parts(
+      [moved(new THREE.BoxGeometry(4.6, 2.8, 3.4), 0, 1.4, 0), '#9a3f31'],
+      [roof(5.0, 3.8, 1.7, 2.8), '#4a4440'],
+      [moved(new THREE.BoxGeometry(1.5, 1.9, 0.05), 0, 0.95, 1.71), '#e9e2d2'],
+    );
+    const homes = [[], []];
+    for (let i = 0; i < Math.round(length / 70); i++) homes[i % 3 === 2 ? 1 : 0].push([left + 20 + rnd() * (length - 40), -26 - rnd() * 44, 0.9 + rnd() * 0.3, (rnd() - 0.5) * 0.9]);
+    planted(house, homes[0], { ground: heightAt });
+    planted(barn, homes[1], { ground: heightAt });
   }
 
   if (kind === 'city') {
@@ -461,7 +736,22 @@ export function buildEnvironment(scene, lo, hi, kind = 'desert') {
     m.position.set(mid, y, ROAD_Z);
     return m;
   };
-  const asphalt = flat(length, ROAD_W, new THREE.MeshStandardMaterial({ color: '#17181c', roughness: 0.88 }), 0.012);
+  // The asphalt has a fine grain, so the road reads as a surface and not a flat band.
+  const grain = document.createElement('canvas');
+  grain.width = grain.height = 128;
+  const gc = grain.getContext('2d');
+  gc.fillStyle = '#ffffff';
+  gc.fillRect(0, 0, 128, 128);
+  const speck = random(13);
+  for (let i = 0; i < 2600; i++) {
+    gc.fillStyle = speck() < 0.6 ? 'rgba(0,0,0,0.13)' : 'rgba(255,255,255,0.5)';
+    gc.fillRect(speck() * 128, speck() * 128, 1, 1);
+  }
+  const grainMap = new THREE.CanvasTexture(grain);
+  grainMap.colorSpace = THREE.SRGBColorSpace;
+  grainMap.wrapS = grainMap.wrapT = THREE.RepeatWrapping;
+  grainMap.repeat.set(length / 1.6, 1.2);
+  const asphalt = flat(length, ROAD_W, new THREE.MeshStandardMaterial({ color: '#17181c', map: grainMap, roughness: 0.88 }), 0.012);
   asphalt.receiveShadow = true;
   group.add(asphalt);
   recolour.push((look) => asphalt.material.color.set(look.asphalt));
