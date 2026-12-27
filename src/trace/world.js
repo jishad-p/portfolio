@@ -21,25 +21,58 @@ function random(seed) {
   };
 }
 
-// Sky, haze and light for the hour after sunset, and for night.
+// Sky, haze, sand and light for each time of day. `sunAt` is where the sun stands, measured from what the camera looks at.
 const HOURS = {
+  morning: {
+    sky: [[0, '#d8cbb2'], [0.27, '#e9dcc3'], [0.283, '#f7ead0'], [0.31, '#cfe1ea'], [0.4, '#a8cbe6'], [0.62, '#7db0dd'], [1, '#4f8fd0']],
+    fog: '#ded5c3',
+    fogRange: [70, 250],
+    sun: '#fff0d6',
+    sunPower: 3.1,
+    sunAt: [-12, 21, -11],
+    above: '#c4dbff',
+    below: '#d0b085',
+    skyPower: 1.05,
+    fill: 0.5,
+    disc: 'rgba(255,251,238,',
+    sand: '#d9b27c',
+    dunes: ['#cda56e', '#e6c38c'],
+    peaks: ['#8b96a8', '#a4aab4'],
+    asphalt: '#2a2b30',
+  },
   dusk: {
     sky: [[0, '#3a2a30'], [0.27, '#5b3b3a'], [0.283, '#f2a660'], [0.3, '#d2714c'], [0.34, '#7a4a63'], [0.44, '#333456'], [0.66, '#151d36'], [1, '#0a0f1c']],
     fog: '#4a3338',
+    fogRange: [48, 210],
     sun: '#ffb27a',
     sunPower: 2.2,
+    sunAt: [-17, 11, -19],
     above: '#8894bd',
     below: '#3a2a20',
+    skyPower: 0.62,
+    fill: 0.55,
     disc: 'rgba(255,224,170,',
+    sand: '#75583e',
+    dunes: ['#6c5139', '#876544'],
+    peaks: ['#3a2e44', '#4a3847'],
+    asphalt: '#17181c',
   },
   night: {
     sky: [[0, '#191b29'], [0.27, '#22273f'], [0.283, '#52639a'], [0.31, '#2f3a66'], [0.42, '#171d3a'], [1, '#070a14']],
     fog: '#1e2134',
+    fogRange: [48, 210],
     sun: '#a9bbff',
     sunPower: 1.5,
+    sunAt: [-17, 14, -19],
     above: '#5f6ea0',
     below: '#1a1c28',
+    skyPower: 0.62,
+    fill: 0.55,
     disc: 'rgba(232,238,255,',
+    sand: '#75583e',
+    dunes: ['#6c5139', '#876544'],
+    peaks: ['#3a2e44', '#4a3847'],
+    asphalt: '#17181c',
   },
 };
 
@@ -110,13 +143,14 @@ export function buildEnvironment(scene, lo, hi) {
 
   // Dunes roll away behind the road. Each is the top of a wide, flattened ball.
   const duneCount = Math.round(length / 6);
+  const duneShade = [];
   const dunes = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 28, 12), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1 }), duneCount);
   for (let i = 0; i < duneCount; i++) {
     const sz = 6 + rnd() * 14;
     const z = -(6.5 + sz) - rnd() * rnd() * 150;
     const sy = 0.9 + rnd() * 2.6 + (-z / 150) * 4;
     place(dunes, i, lo - 160 + rnd() * length, -sy * 0.42, z, 11 + rnd() * 28, sy, sz, (rnd() - 0.5) * 0.5);
-    dunes.setColorAt(i, tint.set('#6c5139').lerp(new THREE.Color('#876544'), rnd()));
+    duneShade.push(rnd());
   }
   dunes.receiveShadow = true;
   group.add(dunes);
@@ -125,11 +159,12 @@ export function buildEnvironment(scene, lo, hi) {
   const peakCount = Math.round(length / 9);
   const peakGeo = new THREE.ConeGeometry(1, 1, 6);
   peakGeo.translate(0, 0.5, 0);
+  const peakShade = [];
   const peaks = new THREE.InstancedMesh(peakGeo, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, flatShading: true }), peakCount);
   for (let i = 0; i < peakCount; i++) {
     const r = 14 + rnd() * 24;
     place(peaks, i, lo - 160 + rnd() * length, -0.5, -165 - rnd() * 45, r, 5 + rnd() * 10, r * 0.6, rnd() * 3);
-    peaks.setColorAt(i, tint.set('#3a2e44').lerp(new THREE.Color('#4a3847'), rnd()));
+    peakShade.push(rnd());
   }
   group.add(peaks);
 
@@ -222,7 +257,7 @@ export function buildEnvironment(scene, lo, hi) {
       route.scale.x = Math.max(len, 0.001);
       route.position.set(from + len / 2, 0.026, ROAD_Z);
     },
-    // Paints the sky and haze for dusk or night, and says what light goes with it.
+    // Paints the sky, haze and sand for a time of day, and says what light goes with it.
     setHour(name) {
       const look = HOURS[name];
       if (name !== hour) {
@@ -244,6 +279,16 @@ export function buildEnvironment(scene, lo, hi) {
         d.fillRect(0, 0, 256, 256);
         discMap.needsUpdate = true;
         scene.fog.color.set(look.fog);
+        [scene.fog.near, scene.fog.far] = look.fogRange;
+        sand.color.set(look.sand);
+        asphalt.material.color.set(look.asphalt);
+        const shade = (mesh, shades, [a, b]) => {
+          const to = new THREE.Color(b);
+          shades.forEach((t, i) => mesh.setColorAt(i, tint.set(a).lerp(to, t)));
+          mesh.instanceColor.needsUpdate = true;
+        };
+        shade(dunes, duneShade, look.dunes);
+        shade(peaks, peakShade, look.peaks);
       }
       return look;
     },
@@ -410,17 +455,27 @@ export function buildCoasterCar(lead) {
   return g;
 }
 
-// The vehicle on the road. It is one of three at a time, and changes from one to another with a spin.
+// The vehicle on the road. It is one of three at a time, and changes from one to another on the move:
+// it hops and makes a full turn, the new one takes over at the top of the hop behind a flash, and a
+// ring spreads across the road underneath.
 export function makeVehicle(haloMap) {
   const root = new THREE.Group();
+  const body = new THREE.Group();
   const kinds = { car: buildCar(), truck: buildTruck(), scooter: buildScooter() };
-  for (const k of Object.values(kinds)) root.add(k.g);
+  for (const k of Object.values(kinds)) body.add(k.g);
   const beam = new THREE.PointLight('#ffe2b0', 0, 7, 1.6);
   beam.position.set(1.9, 0.6, 0);
-  const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloMap, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloMap, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, opacity: 0.75 }));
   flash.position.y = 0.7;
   flash.scale.setScalar(0.001);
-  root.add(beam, flash);
+  body.add(beam, flash);
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.88, 1, 64),
+    new THREE.MeshBasicMaterial({ color: AMBER, transparent: true, opacity: 0, toneMapped: false, side: THREE.DoubleSide, depthWrite: false }),
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.05;
+  root.add(body, ring);
   let lastX = null;
   return {
     root,
@@ -429,18 +484,21 @@ export function makeVehicle(haloMap) {
       const changing = from !== to && mix > 0 && mix < 1;
       for (const [name, k] of Object.entries(kinds)) {
         let s = 0;
-        // The two overlap in the middle of the change, so there is always a vehicle on the road.
-        if (name === from) s = from === to ? 1 : 1 - ease(span(0.25, 0.75, mix));
-        if (name === to && from !== to) s = ease(span(0.25, 0.75, mix));
+        // Each stays close to full size: one squeezes a little on the way up, the other eases out on the way down.
+        if (name === from) s = from === to ? 1 : mix < 0.5 ? 1 - 0.2 * ease(span(0.2, 0.5, mix)) : 0;
+        if (name === to && from !== to) s = mix >= 0.5 ? 0.8 + 0.2 * ease(span(0.5, 0.8, mix)) : 0;
         k.g.visible = s * size > 0.002;
         k.g.scale.setScalar(Math.max(s * size, 0.001));
       }
       const hop = changing ? Math.sin(Math.PI * mix) : 0;
       root.visible = size > 0.002;
-      root.position.set(position.x, hop * 0.45, ROAD_Z);
-      root.rotation.y = changing ? ease(mix) * Math.PI * 2 : 0;
-      flash.scale.setScalar(Math.max(0.001, hop * 1.7));
-      flash.material.opacity = 0.75;
+      root.position.set(position.x, 0, ROAD_Z);
+      body.position.y = hop * 0.7;
+      body.rotation.y = changing ? ease(mix) * Math.PI * 2 : 0;
+      // The flash is brightest, and widest, at the moment one vehicle becomes the other.
+      flash.scale.setScalar(Math.max(0.001, hop ** 3 * 4.2));
+      ring.material.opacity = hop * 0.85;
+      ring.scale.setScalar(0.7 + ease(mix) * 2.1);
       beam.intensity = 7 * size * (1 - hop);
       // Wheels turn with the distance covered.
       const moved = lastX === null ? 0 : position.x - lastX;

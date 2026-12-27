@@ -488,8 +488,48 @@ body {
 .stop__shots {
   display: none;
 }
+/* A drive: a screen of scrolling with nothing in it, while the vehicle crosses open road. */
+.panel--drive {
+  min-height: 92vh;
+  min-height: 92svh;
+  padding: 0;
+}
 .panel--outro h2 {
   max-width: 11ch;
+}
+/* Morning, dusk or night. */
+.foot__time {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  white-space: nowrap;
+}
+.light {
+  display: flex;
+  gap: 4px;
+  margin-top: -5px;
+}
+.light__b {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--dim);
+  border-radius: 0;
+  background: rgba(18, 17, 16, 0.6);
+  color: var(--paper);
+  appearance: none;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+.light__b:hover {
+  border-color: var(--paper);
+}
+.light__b[aria-pressed='true'] {
+  border-color: #ffba19;
+  background: #ffba19;
+  color: #0c0c0b;
 }
 /* The switch between the five 3D designs. It is part of the preview, not of the finished site. */
 .pick {
@@ -505,8 +545,12 @@ body {
 .pick__n {
   width: 26px;
   height: 26px;
-  border: 1px solid var(--faint);
+  padding: 0;
+  border: 1px solid var(--dim);
+  border-radius: 0;
+  background: rgba(18, 17, 16, 0.6);
   color: var(--paper);
+  appearance: none;
   font: inherit;
   line-height: 24px;
   text-align: center;
@@ -521,9 +565,9 @@ body {
   border-color: var(--paper);
 }
 .pick__n[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--ink);
+  border-color: #ffba19;
+  background: #ffba19;
+  color: #0c0c0b;
 }
 .pick__name {
   margin-left: 6px;
@@ -999,11 +1043,25 @@ body {
   }
   /* Only the design switch stays, under the bar. */
   .foot {
-    display: block;
     inset: calc(var(--bar) + 6px) var(--m) auto auto;
   }
-  .foot > :not(.pick) {
+  .foot > :not(.pick):not(.foot__time),
+  .foot__time > span {
     display: none;
+  }
+  .foot {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: flex-end;
+    gap: 6px;
+  }
+  .light {
+    margin: 0;
+  }
+  .light__b {
+    width: 32px;
+    height: 32px;
+    background: rgba(18, 17, 16, 0.7);
   }
   .pick {
     margin: 0;
@@ -1095,5 +1153,82 @@ body {
   .stage canvas,
   .name {
     transition: none;
+  }
+}
+
+/* ---------- Morning: the same stage in daylight, with dark text on light sand ---------- */
+[data-sky='morning'] .show,
+[data-sky='morning']:not(.on-paper):not([data-mode='brief']) .bar {
+  --paper: #16130f;
+  --dim: #50493e;
+  --faint: #7f7767;
+  --line: rgba(22, 19, 15, 0.24);
+  --accent: #9a5200;
+  color: var(--paper);
+}
+[data-sky='morning'] .show {
+  background: linear-gradient(180deg, #5d98d4 0%, #9cc4e4 18%, #d7e3e6 27%, #f4e7cd 29.5%, #dcc198 30%, #d2b283 62%, #c6a474 100%);
+}
+[data-sky='morning']:not(.on-paper):not([data-mode='brief']) .bar::before {
+  background: linear-gradient(to bottom, rgba(247, 241, 229, 0.9), rgba(247, 241, 229, 0));
+}
+[data-sky='morning'] .stage::before {
+  background:
+    linear-gradient(180deg, rgba(247, 241, 229, 0.82) 0, rgba(247, 241, 229, 0) 180px),
+    linear-gradient(0deg, rgba(247, 241, 229, 0.5) 0, rgba(247, 241, 229, 0) 70px),
+    linear-gradient(90deg, rgba(247, 241, 229, 0.34) 0, rgba(247, 241, 229, 0.2) 24%, rgba(247, 241, 229, 0) 44%);
+}
+[data-sky='morning'] .stage::after {
+  opacity: 0.05;
+}
+/* A pale halo keeps dark text readable where it crosses a palm or a screen. */
+[data-sky='morning'] .show .panel,
+[data-sky='morning'] .show .foot,
+[data-sky='morning'] .show .name {
+  text-shadow:
+    0 0 2px rgba(247, 241, 229, 0.95),
+    0 0 14px rgba(247, 241, 229, 0.95),
+    0 0 28px rgba(247, 241, 229, 0.7);
+}
+[data-sky='morning'] .show .go--fill,
+[data-sky='morning'] .show .go--box[aria-pressed='true'] {
+  text-shadow: none;
+}
+/* Filled buttons keep the bright amber, which only works as a background in daylight. */
+[data-sky='morning'] .show .go--fill,
+[data-sky='morning'] .show .go--box[aria-pressed='true'] {
+  border-color: #ffba19;
+  background: #ffba19;
+  color: #0c0c0b;
+}
+[data-sky='morning'] .show .go--fill:hover {
+  border-color: #16130f;
+  background: #16130f;
+  color: #edece7;
+}
+[data-sky='morning'] .show .pick__n,
+[data-sky='morning'] .show .light__b {
+  background: rgba(255, 255, 255, 0.55);
+}
+[data-sky='morning'] .show .pick__n[aria-pressed='true'],
+[data-sky='morning'] .show .light__b[aria-pressed='true'] {
+  background: #ffba19;
+  color: #0c0c0b;
+}
+@media (min-width: 821px) {
+  [data-sky='morning'].has-gl .panel[data-style='ball']:not(.panel--hero)::before,
+  [data-sky='morning'].has-gl .panel[data-style='printer']:not(.panel--hero)::before {
+    background: rgba(245, 238, 224, 0.95);
+  }
+}
+@media (max-width: 820px) {
+  [data-sky='morning'] .stage::before {
+    background: linear-gradient(180deg, rgba(247, 241, 229, 0.82) 0, rgba(247, 241, 229, 0) 150px);
+  }
+  [data-sky='morning'] .panel > * {
+    background: rgba(247, 241, 229, 0.96);
+  }
+  [data-sky='morning'].no-gl .panel > * {
+    background: none;
   }
 }

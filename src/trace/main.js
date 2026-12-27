@@ -218,12 +218,27 @@ const outroPanel = h(
 // tools to Bin Hilal, a scooter after that, and a roller coaster on the track.
 const MIX = [
   { kind: 'devices', hero: true, projects: [], ride: 'car' },
-  { kind: 'gallery', projects: ['changan', 'binhilal'], ride: { changan: 'car', binhilal: 'truck' } },
+  // After each of the two comes a stretch of open road with a screen of its own, where the vehicle changes:
+  // the car into the truck on the way to Bin Hilal, and the truck into the scooter on the way out.
+  {
+    kind: 'gallery',
+    projects: ['changan', 'binhilal'],
+    ride: { changan: 'car', binhilal: 'truck' },
+    drives: [
+      { after: 'changan', change: ['car', 'truck'], to: 'Bin Hilal' },
+      { after: 'binhilal', change: ['truck', 'scooter'], to: 'the NSS app' },
+    ],
+  },
   { kind: 'phone', demo: true, projects: ['nss'], ride: 'scooter' },
   { kind: 'ball', projects: ['devoc', 'ateit'], ride: 'coaster' },
   { kind: 'printer', projects: ['alhind', 'sinca', 'myskilldb'], ride: 'scooter' },
   { kind: 'devices', projects: ['cassie'], outro: true, ride: 'scooter' },
 ];
+const drivePanels = new Map();
+function drivePanel(drive) {
+  if (!drivePanels.has(drive.after)) drivePanels.set(drive.after, h('section', { class: 'panel panel--drive', 'aria-hidden': 'true', dataset: { view: 'drive', to: drive.to } }));
+  return drivePanels.get(drive.after);
+}
 // The order of the panels on the page, and where each one falls in its act's own time:
 // 0 is the opening, 1 to 6 the request walkthrough, 7 onwards one per project, then the close.
 function planFor(concept) {
@@ -232,17 +247,26 @@ function planFor(concept) {
   const order = [];
   const beats = [];
   acts.forEach((act, i) => {
-    const add = (panel, vt, id) => {
+    const add = (panel, vt, id, ride) => {
       panel.dataset.style = act.kind;
       order.push(panel);
-      beats.push({ act: i, vt, ride: typeof act.ride === 'string' ? act.ride : act.ride[id] });
+      beats.push({ act: i, vt, ride: ride ?? (typeof act.ride === 'string' ? act.ride : act.ride[id]) });
     };
     if (act.hero) add(heroPanel, 0);
     if (act.demo) [introPanel, ...stepPanels].forEach((panel, j) => add(panel, 1 + j));
-    act.projects.forEach((id, j) => add(stopPanels[projects.indexOf(byId(id))], 7 + j, id));
+    act.projects.forEach((id, j) => {
+      add(stopPanels[projects.indexOf(byId(id))], 7 + j, id);
+      // A drive: an empty screen of scrolling on the road onwards. It only exists with the 3D stage.
+      const drive = canDraw && act.drives?.find((d) => d.after === id);
+      if (drive) add(drivePanel(drive), 7 + j + 0.5, id, drive.change);
+    });
     if (act.outro) add(outroPanel, 7 + act.projects.length);
   });
-  return { acts: acts.map((act) => ({ ...act, projects: act.projects.map(byId) })), order, beats };
+  return {
+    acts: acts.map((act) => ({ ...act, projects: act.projects.map(byId), drives: canDraw ? (act.drives ?? []).map((d) => act.projects.indexOf(d.after)) : [] })),
+    order,
+    beats,
+  };
 }
 
 // The row along the bottom of the stage.
@@ -256,10 +280,26 @@ const pick = h(
   CONCEPTS.map((c, i) => h('button', { type: 'button', class: c.id === 'mix' ? 'pick__n pick__n--mix' : 'pick__n', title: c.title, 'aria-pressed': 'false', dataset: { concept: c.id } }, c.id === 'mix' ? 'Mix' : String(i))),
   pickName,
 );
+// Morning, dusk or night: it follows the time in Sharjah until the visitor picks one.
+const icon = (paths) => `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true">${paths}</svg>`;
+const LIGHTS = [
+  ['morning', 'Morning', icon('<circle cx="8" cy="8" r="2.9"/><path d="M8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1M3.2 12.8l1.1-1.1M11.7 4.3l1.1-1.1"/>')],
+  ['dusk', 'Dusk', icon('<path d="M1.5 11.5h13M4.6 11.5a3.4 3.4 0 0 1 6.8 0M8 4.2v1.6M3.3 6.6l1.1 1.1M12.7 6.6l-1.1 1.1M4 14h8"/>')],
+  ['night', 'Night', icon('<path d="M12.6 10.1A5.4 5.4 0 0 1 5.9 3.4a5.4 5.4 0 1 0 6.7 6.7z"/>')],
+];
+const lightSwitch = h(
+  'div',
+  { class: 'light', role: 'group', 'aria-label': 'Time of day' },
+  LIGHTS.map(([id, label, svg]) => {
+    const b = h('button', { type: 'button', class: 'light__b', title: label, 'aria-label': label, 'aria-pressed': 'false', dataset: { light: id } });
+    b.innerHTML = svg;
+    return b;
+  }),
+);
 const stageFoot = h(
   'div',
   { class: 'foot' },
-  h('span', { 'aria-hidden': 'true' }, `${person.location} — `, clock),
+  h('div', { class: 'foot__time' }, h('span', { 'aria-hidden': 'true' }, `${person.location} — `, clock), lightSwitch),
   where,
   pick,
   h('span', { class: 'foot__status', 'aria-hidden': 'true' }, person.availability),
@@ -464,7 +504,7 @@ const heroScreens = {
   phone: { phoneScreen: new URL('../assets/screens/binhilal-phone.jpg', import.meta.url).href, phoneHasStatusBar: false },
 };
 let scene = null;
-let hourNow = 13;
+let lightNow = 'dusk';
 let panels = [];
 let centres = [];
 let current = null;
@@ -490,8 +530,10 @@ function measure() {
     const r = p.getBoundingClientRect();
     // Where this panel's text starts and ends, for the soft dark backing some designs put behind it.
     const shown = [...p.children].filter((c) => c.offsetHeight > 0).map((c) => c.getBoundingClientRect());
-    p.style.setProperty('--text-top', `${Math.min(...shown.map((c) => c.top)) - r.top}px`);
-    p.style.setProperty('--text-bottom', `${Math.max(...shown.map((c) => c.bottom)) - r.top}px`);
+    if (shown.length) {
+      p.style.setProperty('--text-top', `${Math.min(...shown.map((c) => c.top)) - r.top}px`);
+      p.style.setProperty('--text-bottom', `${Math.max(...shown.map((c) => c.bottom)) - r.top}px`);
+    }
     return r.top + scrollY + r.height / 2;
   });
 }
@@ -527,7 +569,9 @@ function onScroll() {
           ? 'End of the line'
           : el.dataset.view === 'demo'
             ? 'Scroll to follow one request'
-            : 'Scroll to see the work';
+            : el.dataset.view === 'drive'
+              ? `On the road to ${el.dataset.to}`
+              : 'Scroll to see the work';
 }
 
 // Puts a design on the stage in place of whichever was there, and puts the page's panels in its running order.
@@ -561,7 +605,7 @@ function mount(concept) {
   onScroll();
   if (!scene) return;
   scene.onDrawn(() => root.classList.add('is-ready'));
-  scene.setHour(hourNow);
+  scene.setLight(lightNow);
   scene.jump(progress());
 }
 pick.addEventListener('click', (e) => {
@@ -612,15 +656,40 @@ track.addEventListener('click', (e) => {
 
 // ---------- Sharjah time ----------
 const timeFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dubai', hour: '2-digit', minute: '2-digit', hour12: false });
+// The visitor's own choice of light, if they have made one, is kept for their next visit.
+let lightChoice = ['morning', 'dusk', 'night'].includes(params.get('light')) ? params.get('light') : null;
+try {
+  lightChoice ??= localStorage.getItem('trace-light');
+} catch {
+  // No storage here: the choice lasts for this visit only.
+}
+if (!['morning', 'dusk', 'night'].includes(lightChoice)) lightChoice = null;
+function setLight(name) {
+  lightNow = name;
+  scene?.setLight(name);
+  root.dataset.sky = name;
+  for (const b of lightSwitch.children) b.setAttribute('aria-pressed', String(b.dataset.light === name));
+}
+lightSwitch.addEventListener('click', (e) => {
+  const b = e.target.closest('.light__b');
+  if (!b) return;
+  lightChoice = b.dataset.light;
+  try {
+    localStorage.setItem('trace-light', lightChoice);
+  } catch {
+    // Not kept, but it still applies now.
+  }
+  setLight(lightChoice);
+});
 function tick() {
   const parts = timeFormat.formatToParts(new Date());
   const hh = Number(parts.find((p) => p.type === 'hour').value) % 24;
   const mm = Number(parts.find((p) => p.type === 'minute').value);
   clock.textContent = `${two(hh)}:${two(mm)}`;
   const hour = params.has('hour') ? Number(params.get('hour')) : hh + mm / 60;
-  hourNow = hour;
-  const sky = scene?.setHour(hour);
-  root.dataset.sky = hour > 6.2 && hour < 18.4 ? (sky && sky.warm > 0.45 ? 'dusk' : 'day') : 'night';
+  // Left alone, the stage keeps Sharjah's time of day: morning light by day, dusk around sunset, night after dark.
+  const byClock = hour >= 5.5 && hour < 16.5 ? 'morning' : hour >= 16.5 && hour < 19.5 ? 'dusk' : 'night';
+  if ((lightChoice ?? byClock) !== lightNow || !root.dataset.sky) setLight(lightChoice ?? byClock);
 }
 tick();
 setInterval(tick, 20000);

@@ -10,17 +10,23 @@ Portfolio sites for Jishad Pukkunnummal, built with [three.js](https://threejs.o
 
 A full-screen 3D stage sits behind the page and moves exactly as far as the page scrolls. The stage is a
 desert road at dusk, with dunes, date palms and a far ridge of mountains (`src/trace/world.js`). The type
-is Clash Grotesk and DM Mono, off-white on the dark landscape, with amber as the one accent.
+is Clash Grotesk and DM Mono, with amber as the one accent.
 
-**The request is a vehicle on the road.** It changes as the journey goes on, with a short spin each time:
+**The request is a vehicle on the road.** It changes as the journey goes on: it hops, makes a full turn,
+and the next vehicle takes over at the top of the hop behind a flash, with a ring spreading on the road.
 
 | Stretch | Vehicle |
 | --- | --- |
 | The opening to Changan | A car |
-| Changan to Bin Hilal | A truck carrying tools |
-| Bin Hilal to the walkthrough and the NSS app | A scooter with a rider |
+| Open road after Changan | The car becomes a truck carrying tools |
+| Bin Hilal | The truck |
+| Open road after Bin Hilal | The truck becomes a scooter with a rider |
+| The walkthrough and the NSS app | The scooter |
 | DeVoc OS and Ate-It | A roller-coaster train on the track |
 | Alhind, Sinca, MySkillDB, Cassie and the close | The scooter again |
+
+The two stretches of open road are screens of their own with no text (`drives` in the `MIX` list): the
+rooms are far apart there, and the camera moves in low and close on the vehicle while it changes.
 
 The amber line down the middle of the road is lit as far as the request has travelled.
 
@@ -51,7 +57,10 @@ Whatever the design, the script is the same:
 - **30-second version.** One sheet with the facts, stack, UAE work, store apps and contact buttons. It has
   its own address, `trace/#brief`, so it can be sent on its own.
 - **Scan to open.** For the store apps, a button turns the 3D phone to face the reader and shows a QR code.
-- **Sharjah time.** By day in the UAE the stage is in the hour after sunset; after dark it is night.
+- **Morning, dusk or night.** The three buttons beside the clock change the light. Morning is a light
+  theme with dark text; dusk and night are dark with light text. Until a visitor picks one, the stage follows
+  the time in Sharjah. Their choice is kept for the next visit, and `?light=morning` (or `dusk`, `night`)
+  opens the page in one.
 - **Without 3D.** On a machine with no graphics card the page falls back to a plain version with the screens
   shown as pictures. With reduced-motion settings the 3D stays but does not animate.
 

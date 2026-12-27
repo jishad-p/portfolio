@@ -1064,6 +1064,8 @@ function buildGallery(ctx) {
         ? {
             ride: { dir: [-0.3, 0.1, 0.95], dist: 27, aim: [0.7, 3.2, 0] },
             rideB: { dir: [-0.22, 0.11, 0.97], dist: 27, aim: [0.65, 3.2, 0] },
+            // On the open road between two rooms: low and close, with the vehicle just right of centre.
+            drive: { dir: [-0.2, 0.085, 0.975], dist: 15.5, aim: [5.6, 1.2, ROAD_Z] },
             outro: { dir: [-0.3, 0.12, 0.95], dist: 27, aim: [0.7, 3.2, 0] },
           }
         : {
@@ -1082,6 +1084,7 @@ function buildGallery(ctx) {
         panel.device.group.children[1].material.color.setScalar(b);
         panel.mirror.material.opacity = 0.04 + near * 0.1;
         const here = near > 0.55;
+        panel.strip.material.color.set(s.light === 'morning' ? '#7a4d12' : '#ffffff');
         panel.strip.userData.draw(`${here}`, (c, W, H) => {
           c.textBaseline = 'middle';
           mono(c, 46);
@@ -1146,8 +1149,10 @@ function extentOf(spec) {
   const opens = spec.hero || spec.demo; // it shows something at its origin, before its first project
   switch (spec.kind) {
     case 'gallery': {
-      const stride = spec.projects.some((p) => p.featured) ? 19 : 10.5;
-      return { stride, lo: opens ? -7 : stride - 6, hi: n * stride + 9 };
+      // A gallery with a drive in it leaves a long stretch of open road between its rooms.
+      const stride = spec.drives?.length ? 42 : spec.projects.some((p) => p.featured) ? 19 : 10.5;
+      const onward = spec.drives?.includes(n - 1) ? 0.5 : 0;
+      return { stride, lo: opens ? -7 : stride - 6, hi: (n + onward) * stride + 9 };
     }
     case 'ball':
       return { stride: 22, lo: opens ? -26 : 7, hi: n * 22 + 18 };
@@ -1246,7 +1251,11 @@ function makeAct(W, spec, x0) {
     [4, P.close],
     [5, P.demo],
     [firstStop - 1, P.demo],
-    ...projects.map((_, i) => [firstStop + i, i % 2 ? P.rideB : P.ride]),
+    ...projects.flatMap((_, i) => {
+      const stop = [firstStop + i, i % 2 ? P.rideB : P.ride];
+      // A drive is a stretch of open road after a project, where the camera moves in close on the vehicle.
+      return spec.drives?.includes(i) && P.drive ? [stop, [firstStop + i + 0.5, P.drive]] : [stop];
+    }),
     [outroAt, P.outro],
   ];
   const pose = { dir: V(0, 0, 1), aim: V(0, 0, 0), dist: 20 };
@@ -1266,9 +1275,10 @@ function makeAct(W, spec, x0) {
   function rideAt(T) {
     const g = T - (firstStop - 1) - 0.2;
     if (g <= 0 || !stops) return { x: 0, station: 0, p: 0 };
-    const leg = Math.min(Math.floor(g), stops - 1);
+    // A drive after the last project is one more leg of road, of which only the first half is ever travelled.
+    const leg = Math.min(Math.floor(g), stops - 1 + (spec.drives?.includes(stops - 1) ? 1 : 0));
     const p = clamp((g - leg) / 0.6, 0, 1);
-    return { x: STRIDE * (leg + ease(p)), station: p < 0.5 ? leg : leg + 1, p };
+    return { x: STRIDE * (leg + ease(p)), station: Math.min(p < 0.5 ? leg : leg + 1, stops), p };
   }
   const xAt = (T) => {
     const r = rideAt(T);
@@ -1387,6 +1397,7 @@ function makeAct(W, spec, x0) {
       view,
       qr: live.qr,
       lastX: live.lastX,
+      light: W.light,
       arrive: opts.arrive,
       leave: opts.leave,
       spin: ride.p > 0 && ride.p < 1 ? Math.PI * 2 * ease(ride.p) : 0,
@@ -1436,6 +1447,7 @@ function makeAct(W, spec, x0) {
       const near = 1 - span(STRIDE * 0.5, STRIDE * 0.92, Math.abs(ride.x - n.station));
       const o = view.wide && !W.hidden.has(n.id) && T > firstStop - 0.75 && !closing ? near : 0;
       n.material.opacity = o;
+      n.material.color.set(W.light === 'morning' ? '#16130f' : '#ffffff');
       n.mirror.opacity = o * 0.1;
       n.group.visible = o > 0.01;
     }
@@ -1480,6 +1492,15 @@ function makeAct(W, spec, x0) {
 // The world: one landscape, one road, one camera and one sun, with the acts laid out along the road.
 // =====================================================================================
 const GAP = 14;
+
+// Which vehicle is on the road between two beats, and how far a change from one to the other has gone.
+// A beat whose `ride` is a pair is a change in itself. Most of it happens on the way in, so that at the beat
+// the new vehicle has just taken over and is coming down from its hop.
+function changeBetween(a, b, k) {
+  if (Array.isArray(b.ride)) return { from: b.ride[0], to: b.ride[1], mix: 0.68 * span(0.45, 1, k) };
+  if (Array.isArray(a.ride)) return { from: a.ride[0], to: a.ride[1], mix: 0.68 + 0.32 * span(0, 0.32, k) };
+  return { from: a.ride, to: b.ride, mix: a.ride === b.ride ? 0 : span(0.35, 0.65, k) };
+}
 
 export function createScene(canvas, { acts: specs, beats, layerNames, projects: all, demo, hero }) {
   const camera = new THREE.PerspectiveCamera(22, 1, 1, 900);
@@ -1546,18 +1567,21 @@ export function createScene(canvas, { acts: specs, beats, layerNames, projects: 
   scene.add(vehicle.root);
   const routeStart = acts[0].anchor(beats[0].vt).x;
 
-  // ---------- Sharjah daylight ----------
-  // `hour` is local time in the UAE. By day the world is in the hour after sunset; after dark it is night.
-  function setHour(hour) {
-    const isDay = hour > 6.2 && hour < 18.4;
-    const look = env.setHour(isDay ? 'dusk' : 'night');
+  // ---------- Time of day ----------
+  // `name` is morning, dusk or night. The landscape repaints itself, and the sun and sky light follow.
+  const sunAt = V(-17, 11, -19);
+  function setLight(name) {
+    const look = env.setHour(name);
+    W.light = name;
     sun.color.set(look.sun);
     sun.intensity = look.sunPower;
+    sunAt.set(...look.sunAt);
     hemi.color.set(look.above);
     hemi.groundColor.set(look.below);
-    return { isDay, warm: isDay ? 1 : 0 };
+    hemi.intensity = look.skyPower;
+    fill.intensity = look.fill;
   }
-  setHour(13);
+  setLight('dusk');
 
   // ---------- Frame ----------
   const cam = V(0, 0, 0);
@@ -1581,9 +1605,7 @@ export function createScene(canvas, { acts: specs, beats, layerNames, projects: 
     // The request on the road: where it is, which vehicle carries it, and how far a change of vehicle has gone.
     const coasterA = a.ride === 'coaster';
     const coasterB = b.ride === 'coaster';
-    let from = a.ride;
-    let to = b.ride;
-    let mix = 0;
+    let { from, to, mix } = changeBetween(a, b, k);
     let size = 1;
     let train = null;
     if (a.act === b.act) {
@@ -1598,7 +1620,7 @@ export function createScene(canvas, { acts: specs, beats, layerNames, projects: 
       if (coasterA || coasterB) {
         size = 0;
         train = act;
-      } else if (from !== to) mix = span(0.34, 0.66, k);
+      }
     } else {
       // Between two acts: each holds still, and the camera crosses the desert from one to the other.
       const A = acts[a.act];
@@ -1630,7 +1652,6 @@ export function createScene(canvas, { acts: specs, beats, layerNames, projects: 
         at.copy(B.anchor(b.vt));
       } else {
         at.copy(A.anchor(a.vt)).lerp(B.anchor(b.vt), e);
-        if (from !== to) mix = span(0.36, 0.64, k);
       }
     }
     vehicle.set(at, from, to, mix, size);
@@ -1645,7 +1666,7 @@ export function createScene(canvas, { acts: specs, beats, layerNames, projects: 
       camera.position.y += live.ptrY * 0.35;
     }
     camera.lookAt(aim);
-    sun.position.set(focus - 17, 11, -19);
+    sun.position.set(focus + sunAt.x, sunAt.y, sunAt.z);
     sun.target.position.set(focus, 0, 2);
     fill.position.set(focus + 6, 8, 22);
     fill.target.position.set(focus, 2, 0);
@@ -1729,7 +1750,7 @@ export function createScene(canvas, { acts: specs, beats, layerNames, projects: 
       act.live.screens = '';
       return true;
     },
-    setHour,
+    setLight,
     onDrawn(fn) {
       onDrawn = fn;
     },
