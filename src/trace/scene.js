@@ -1,4 +1,4 @@
-// The stage for Trace. One world (a desert road at dusk) with a row of acts beside the road. Each act is
+// The stage for Trace. One world (a road through a landscape) with a row of acts beside the road. Each act is
 // one of five centrepieces showing some of the projects. The request is a vehicle on the road, and the
 // camera travels with it from act to act. Everything is a function of how far the page has scrolled.
 import * as THREE from 'three';
@@ -977,6 +977,31 @@ function buildGallery(ctx) {
   };
   // Signs that never change still have to be drawn again once the fonts arrive.
   const fixed = [];
+  // On each stretch of open road, signs name what is ahead.
+  ctx.drives.forEach((after, n) => {
+    for (const along of [0.24, 0.62]) {
+      const x = STRIDE * (after + 1 + along);
+      const z = ROAD_Z - 2.0;
+      const post = box(0.1, 2.5, 0.1, dark('#24231f', 0.6, 0.2), 0.02);
+      post.position.set(x, 1.25, z - 0.06);
+      const plate = box(3.5, 0.8, 0.06, dark('#24231f', 0.6, 0.1), 0.02);
+      plate.position.set(x, 2.3, z);
+      const text = sign(3.4, 0.7, 260);
+      text.position.set(x, 2.3, z + 0.04);
+      ctx.scene.add(post, plate, text);
+      fixed.push([text, (c, W, H) => {
+        c.textBaseline = 'middle';
+        mono(c, 76, 500);
+        c.fillStyle = AMBER;
+        c.fillText('→', 26, H / 2 + 6);
+        c.fillStyle = PAPER;
+        let size = 76;
+        const label = String(ctx.driveTo[n] ?? '').toUpperCase();
+        while (size > 34 && c.measureText(label).width > W - 160) mono(c, (size -= 2), 500);
+        c.fillText(label, 126, H / 2 + 6);
+      }]);
+    }
+  });
   const panels = ctx.projects.map((p, i) => {
     const x = STRIDE * (i + 1) + 1.3;
     const tall = !p.screen && p.phoneScreen;
@@ -1150,7 +1175,7 @@ function extentOf(spec) {
   switch (spec.kind) {
     case 'gallery': {
       // A gallery with a drive in it leaves a long stretch of open road between its rooms.
-      const stride = spec.drives?.length ? 42 : spec.projects.some((p) => p.featured) ? 19 : 10.5;
+      const stride = spec.drives?.length ? 84 : spec.projects.some((p) => p.featured) ? 19 : 10.5;
       const onward = spec.drives?.includes(n - 1) ? 0.5 : 0;
       return { stride, lo: opens ? -7 : stride - 6, hi: (n + onward) * stride + 9 };
     }
@@ -1203,6 +1228,8 @@ function makeAct(W, spec, x0) {
     hi: ext.hi,
     stride: STRIDE,
     hasRoom: !!(spec.hero || spec.demo),
+    drives: spec.drives ?? [],
+    driveTo: spec.driveTo ?? [],
     hasDemo: !!spec.demo,
     // Paints a phone and a browser with whatever the current moment calls for, once per change.
     syncScreens(s, phone, browser) {
@@ -1254,7 +1281,10 @@ function makeAct(W, spec, x0) {
     ...projects.flatMap((_, i) => {
       const stop = [firstStop + i, i % 2 ? P.rideB : P.ride];
       // A drive is a stretch of open road after a project, where the camera moves in close on the vehicle.
-      return spec.drives?.includes(i) && P.drive ? [stop, [firstStop + i + 0.5, P.drive]] : [stop];
+      // It reaches that view soon after setting off and keeps it until the next room is near.
+      if (!spec.drives?.includes(i) || !P.drive) return [stop];
+      const mid = firstStop + i + 0.5;
+      return [stop, [mid - 0.17, P.drive], [i === stops - 1 ? mid : mid + 0.17, P.drive]];
     }),
     [outroAt, P.outro],
   ];
@@ -1497,12 +1527,12 @@ const GAP = 14;
 // A beat whose `ride` is a pair is a change in itself. Most of it happens on the way in, so that at the beat
 // the new vehicle has just taken over and is coming down from its hop.
 function changeBetween(a, b, k) {
-  if (Array.isArray(b.ride)) return { from: b.ride[0], to: b.ride[1], mix: 0.68 * span(0.45, 1, k) };
-  if (Array.isArray(a.ride)) return { from: a.ride[0], to: a.ride[1], mix: 0.68 + 0.32 * span(0, 0.32, k) };
+  if (Array.isArray(b.ride)) return { from: b.ride[0], to: b.ride[1], mix: 0.68 * span(0.72, 1, k) };
+  if (Array.isArray(a.ride)) return { from: a.ride[0], to: a.ride[1], mix: 0.68 + 0.32 * span(0, 0.16, k) };
   return { from: a.ride, to: b.ride, mix: a.ride === b.ride ? 0 : span(0.35, 0.65, k) };
 }
 
-export function createScene(canvas, { acts: specs, beats, layerNames, projects: all, demo, hero }) {
+export function createScene(canvas, { acts: specs, beats, layerNames, projects: all, demo, hero, scenery = 'desert' }) {
   const camera = new THREE.PerspectiveCamera(22, 1, 1, 900);
   const view = { w: 1, h: 1, wide: true };
   const stage = createStage(canvas, {
@@ -1562,7 +1592,7 @@ export function createScene(canvas, { acts: specs, beats, layerNames, projects: 
   const worldLo = acts[0].x0 + acts[0].ext.lo;
   const worldHi = cursor - GAP;
 
-  const env = buildEnvironment(scene, worldLo, worldHi);
+  const env = buildEnvironment(scene, worldLo, worldHi, scenery);
   const vehicle = makeVehicle(haloMap);
   scene.add(vehicle.root);
   const routeStart = acts[0].anchor(beats[0].vt).x;

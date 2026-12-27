@@ -9,8 +9,19 @@ Portfolio sites for Jishad Pukkunnummal, built with [three.js](https://threejs.o
 ## Trace
 
 A full-screen 3D stage sits behind the page and moves exactly as far as the page scrolls. The stage is a
-desert road at dusk, with dunes, date palms and a far ridge of mountains (`src/trace/world.js`). The type
-is Clash Grotesk and DM Mono, with amber as the one accent.
+road through a landscape (`src/trace/world.js`). The type is Clash Grotesk and DM Mono, with amber as the
+one accent.
+
+**The scenery is still being chosen.** Three are built, and the "Scene" row at the bottom of the stage
+switches between them (or open `trace/?scene=desert`, `green` or `city`):
+
+| Scene | What is in it |
+| --- | --- |
+| Desert | Sand with wind ripples, dunes, date palms, scrub and a far ridge of mountains |
+| Green | Meadow hills, firs and round-crowned trees, bushes, wild flowers, a field fence and mountains |
+| City | A paved plaza with street trees and lamps, low blocks behind it and towers on the horizon; windows light up at dusk and night |
+
+Each scenery has its own colours for morning, dusk and night (`LOOKS` in `world.js`).
 
 **The request is a vehicle on the road.** It changes as the journey goes on: it hops, makes a full turn,
 and the next vehicle takes over at the top of the hop behind a flash, with a ring spreading on the road.
@@ -25,8 +36,9 @@ and the next vehicle takes over at the top of the hop behind a flash, with a rin
 | DeVoc OS and Ate-It | A roller-coaster train on the track |
 | Alhind, Sinca, MySkillDB, Cassie and the close | The scooter again |
 
-The two stretches of open road are screens of their own with no text (`drives` in the `MIX` list): the
-rooms are far apart there, and the camera moves in low and close on the vehicle while it changes.
+The two stretches of open road have no text and are each more than two screens of scrolling (`drives`
+in the `MIX` list). The rooms stand far apart there, road signs name what is ahead, and the camera stays
+low and close on the vehicle while it changes.
 
 The amber line down the middle of the road is lit as far as the request has travelled.
 

@@ -333,6 +333,7 @@ body {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--m);
+  align-items: end;
   color: var(--dim);
 }
 .foot > :last-child {
@@ -488,10 +489,10 @@ body {
 .stop__shots {
   display: none;
 }
-/* A drive: a screen of scrolling with nothing in it, while the vehicle crosses open road. */
+/* A drive: more than two screens of scrolling with nothing in them, while the vehicle crosses open road. */
 .panel--drive {
-  min-height: 92vh;
-  min-height: 92svh;
+  min-height: 230vh;
+  min-height: 230svh;
   padding: 0;
 }
 .panel--outro h2 {
@@ -532,14 +533,21 @@ body {
   color: #0c0c0b;
 }
 /* The switch between the five 3D designs. It is part of the preview, not of the finished site. */
+.picks {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-bottom: -5px;
+}
 .pick {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-top: -5px;
   white-space: nowrap;
 }
 .pick__label {
+  width: 50px;
   margin-right: 4px;
 }
 .pick__n {
@@ -1045,7 +1053,7 @@ body {
   .foot {
     inset: calc(var(--bar) + 6px) var(--m) auto auto;
   }
-  .foot > :not(.pick):not(.foot__time),
+  .foot > :not(.picks):not(.foot__time),
   .foot__time > span {
     display: none;
   }
@@ -1063,7 +1071,8 @@ body {
     height: 32px;
     background: rgba(18, 17, 16, 0.7);
   }
-  .pick {
+  .picks {
+    align-items: flex-end;
     margin: 0;
   }
   .pick__label,
@@ -1075,6 +1084,9 @@ body {
     height: 32px;
     line-height: 30px;
     background: rgba(18, 17, 16, 0.7);
+  }
+  .pick__n--mix {
+    width: auto;
   }
   /* The stage keeps the top of the screen; each panel is a sheet that starts below it and scrolls up over it. */
   .panel,
@@ -1156,6 +1168,20 @@ body {
   }
 }
 
+/* The green and city sceneries, behind the 3D scene before it draws and in the version without it. */
+[data-scene='green'] .show {
+  background: linear-gradient(180deg, #0b1020 0%, #1a2240 16%, #5d3f5c 25%, #cc7e52 29%, #33402d 30%, #2a3626 62%, #1c2419 100%);
+}
+[data-scene='green'][data-sky='night'] .show {
+  background: linear-gradient(180deg, #070a14 0%, #141a36 18%, #2c3762 27%, #46578c 29%, #1b2620 30%, #17201b 62%, #111712 100%);
+}
+[data-scene='city'] .show {
+  background: linear-gradient(180deg, #0b1020 0%, #1a2240 16%, #5d3f5c 25%, #c8724f 29%, #33323a 30%, #2a2a30 62%, #1c1c21 100%);
+}
+[data-scene='city'][data-sky='night'] .show {
+  background: linear-gradient(180deg, #070a14 0%, #141a36 18%, #2c3762 27%, #46578c 29%, #20222c 30%, #1a1b24 62%, #121319 100%);
+}
+
 /* ---------- Morning: the same stage in daylight, with dark text on light sand ---------- */
 [data-sky='morning'] .show,
 [data-sky='morning']:not(.on-paper):not([data-mode='brief']) .bar {
@@ -1174,7 +1200,7 @@ body {
 }
 [data-sky='morning'] .stage::before {
   background:
-    linear-gradient(180deg, rgba(247, 241, 229, 0.82) 0, rgba(247, 241, 229, 0) 180px),
+    linear-gradient(180deg, rgba(247, 241, 229, 0.9) 0, rgba(247, 241, 229, 0.55) 120px, rgba(247, 241, 229, 0) 250px),
     linear-gradient(0deg, rgba(247, 241, 229, 0.5) 0, rgba(247, 241, 229, 0) 70px),
     linear-gradient(90deg, rgba(247, 241, 229, 0.34) 0, rgba(247, 241, 229, 0.2) 24%, rgba(247, 241, 229, 0) 44%);
 }
@@ -1231,4 +1257,10 @@ body {
   [data-sky='morning'].no-gl .panel > * {
     background: none;
   }
+}
+[data-scene='green'][data-sky='morning'] .show {
+  background: linear-gradient(180deg, #4a93dc 0%, #9cc9ea 18%, #d6e8ea 27%, #eef3df 29.5%, #86b85e 30%, #7cae52 62%, #6fa049 100%);
+}
+[data-scene='city'][data-sky='morning'] .show {
+  background: linear-gradient(180deg, #5d98d4 0%, #a2c6e5 18%, #dbe4ea 27%, #f3ead8 29.5%, #bebbb2 30%, #b6b3aa 62%, #a9a69d 100%);
 }

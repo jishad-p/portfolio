@@ -1,4 +1,5 @@
-// The outdoor world for Trace: a desert road at dusk, and the vehicles that carry the request along it.
+// The outdoor world for Trace: a road through a landscape, and the vehicles that carry the request along it.
+// The landscape comes in three sceneries (desert, green hills, city), each in three lights (morning, dusk, night).
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -11,6 +12,12 @@ const PAPER = '#edece7';
 const ease = (x) => x * x * (3 - 2 * x);
 const span = (a, b, x) => Math.min(1, Math.max(0, (x - a) / (b - a)));
 
+export const SCENERIES = [
+  { id: 'desert', title: 'Desert' },
+  { id: 'green', title: 'Green' },
+  { id: 'city', title: 'City' },
+];
+
 // A small repeatable random number generator, so the landscape is the same on every visit.
 function random(seed) {
   return () => {
@@ -21,68 +28,100 @@ function random(seed) {
   };
 }
 
-// Sky, haze, sand and light for each time of day. `sunAt` is where the sun stands, measured from what the camera looks at.
-const HOURS = {
-  morning: {
-    sky: [[0, '#d8cbb2'], [0.27, '#e9dcc3'], [0.283, '#f7ead0'], [0.31, '#cfe1ea'], [0.4, '#a8cbe6'], [0.62, '#7db0dd'], [1, '#4f8fd0']],
-    fog: '#ded5c3',
-    fogRange: [70, 250],
-    sun: '#fff0d6',
-    sunPower: 3.1,
-    sunAt: [-12, 21, -11],
-    above: '#c4dbff',
-    below: '#d0b085',
-    skyPower: 1.05,
-    fill: 0.5,
-    disc: 'rgba(255,251,238,',
-    sand: '#d9b27c',
-    dunes: ['#cda56e', '#e6c38c'],
-    peaks: ['#8b96a8', '#a4aab4'],
-    asphalt: '#2a2b30',
+// The light at each time of day, whatever the scenery. `sunAt` is where the sun stands, measured from what the camera looks at.
+const LIGHT = {
+  morning: { sun: '#fff0d6', sunPower: 3.1, sunAt: [-12, 21, -11], skyPower: 1.05, fill: 0.5, disc: 'rgba(255,251,238,', fogRange: [70, 250] },
+  dusk: { sun: '#ffb27a', sunPower: 2.2, sunAt: [-17, 11, -19], skyPower: 0.62, fill: 0.55, disc: 'rgba(255,224,170,', fogRange: [48, 210] },
+  night: { sun: '#a9bbff', sunPower: 1.5, sunAt: [-17, 14, -19], skyPower: 0.62, fill: 0.55, disc: 'rgba(232,238,255,', fogRange: [48, 210] },
+};
+const NIGHT_SKY = [[0, '#191b29'], [0.27, '#22273f'], [0.283, '#52639a'], [0.31, '#2f3a66'], [0.42, '#171d3a'], [1, '#070a14']];
+// The colours of each scenery in each light: sky from the ground up, haze, the sky's and the ground's glow,
+// the ground itself, the hills, the far ridge and the road.
+const LOOKS = {
+  desert: {
+    morning: {
+      sky: [[0, '#d8cbb2'], [0.27, '#e9dcc3'], [0.283, '#f7ead0'], [0.31, '#cfe1ea'], [0.4, '#a8cbe6'], [0.62, '#7db0dd'], [1, '#4f8fd0']],
+      fog: '#ded5c3',
+      above: '#c4dbff',
+      below: '#d0b085',
+      ground: '#d9b27c',
+      hills: ['#cda56e', '#e6c38c'],
+      ridge: ['#8b96a8', '#a4aab4'],
+      asphalt: '#2a2b30',
+    },
+    dusk: {
+      sky: [[0, '#3a2a30'], [0.27, '#5b3b3a'], [0.283, '#f2a660'], [0.3, '#d2714c'], [0.34, '#7a4a63'], [0.44, '#333456'], [0.66, '#151d36'], [1, '#0a0f1c']],
+      fog: '#4a3338',
+      above: '#8894bd',
+      below: '#3a2a20',
+      ground: '#75583e',
+      hills: ['#6c5139', '#876544'],
+      ridge: ['#3a2e44', '#4a3847'],
+      asphalt: '#17181c',
+    },
+    night: { sky: NIGHT_SKY, fog: '#1e2134', above: '#5f6ea0', below: '#1a1c28', ground: '#75583e', hills: ['#6c5139', '#876544'], ridge: ['#3a2e44', '#4a3847'], asphalt: '#17181c' },
   },
-  dusk: {
-    sky: [[0, '#3a2a30'], [0.27, '#5b3b3a'], [0.283, '#f2a660'], [0.3, '#d2714c'], [0.34, '#7a4a63'], [0.44, '#333456'], [0.66, '#151d36'], [1, '#0a0f1c']],
-    fog: '#4a3338',
-    fogRange: [48, 210],
-    sun: '#ffb27a',
-    sunPower: 2.2,
-    sunAt: [-17, 11, -19],
-    above: '#8894bd',
-    below: '#3a2a20',
-    skyPower: 0.62,
-    fill: 0.55,
-    disc: 'rgba(255,224,170,',
-    sand: '#75583e',
-    dunes: ['#6c5139', '#876544'],
-    peaks: ['#3a2e44', '#4a3847'],
-    asphalt: '#17181c',
+  green: {
+    morning: {
+      sky: [[0, '#b7d0a6'], [0.27, '#cfe2c4'], [0.283, '#f0f4e0'], [0.31, '#d0e7f2'], [0.4, '#a6d0ee'], [0.62, '#77b3e6'], [1, '#4590dc']],
+      fog: '#d5e2d6',
+      above: '#c6e0ff',
+      below: '#7fa35c',
+      ground: '#7cae52',
+      hills: ['#68a046', '#8ec466'],
+      ridge: ['#7fa1b4', '#9bb8c4'],
+      asphalt: '#2c2d32',
+    },
+    dusk: {
+      sky: [[0, '#2a3028'], [0.27, '#414637'], [0.283, '#f4b06a'], [0.3, '#d97c57'], [0.34, '#7d5068'], [0.44, '#33385c'], [0.66, '#141d38'], [1, '#090f1e']],
+      fog: '#403d3c',
+      above: '#8a98c0',
+      below: '#26301f',
+      ground: '#48653c',
+      hills: ['#3c5a31', '#557542'],
+      ridge: ['#2c3548', '#3a4356'],
+      asphalt: '#17181c',
+    },
+    night: { sky: NIGHT_SKY, fog: '#1b2330', above: '#5f6ea0', below: '#17201c', ground: '#48653c', hills: ['#3c5a31', '#557542'], ridge: ['#2c3548', '#3a4356'], asphalt: '#17181c' },
   },
-  night: {
-    sky: [[0, '#191b29'], [0.27, '#22273f'], [0.283, '#52639a'], [0.31, '#2f3a66'], [0.42, '#171d3a'], [1, '#070a14']],
-    fog: '#1e2134',
-    fogRange: [48, 210],
-    sun: '#a9bbff',
-    sunPower: 1.5,
-    sunAt: [-17, 14, -19],
-    above: '#5f6ea0',
-    below: '#1a1c28',
-    skyPower: 0.62,
-    fill: 0.55,
-    disc: 'rgba(232,238,255,',
-    sand: '#75583e',
-    dunes: ['#6c5139', '#876544'],
-    peaks: ['#3a2e44', '#4a3847'],
-    asphalt: '#17181c',
+  city: {
+    morning: {
+      sky: [[0, '#c9cdd2'], [0.27, '#d9dde0'], [0.283, '#f4ebd9'], [0.31, '#d5e3ee'], [0.4, '#b0cfe9'], [0.62, '#86b5e0'], [1, '#5896d4']],
+      fog: '#d9dcdf',
+      above: '#cfe0ff',
+      below: '#a8a59c',
+      ground: '#b6b3aa',
+      fogRange: [42, 205],
+      blocks: ['#ebe3d2', '#dcc8ac', '#cfd9e2', '#f0ebe1', '#d6b99b', '#c4ccd3'],
+      ridge: ['#a3b0c6', '#bcc5d4'],
+      asphalt: '#2c2d32',
+      glow: 0,
+    },
+    dusk: {
+      sky: [[0, '#2b2a33'], [0.27, '#3f3843'], [0.283, '#f0a268'], [0.3, '#cf6e55'], [0.34, '#7a4a68'], [0.44, '#2f335a'], [0.66, '#141b36'], [1, '#090e1c']],
+      fog: '#3d3541',
+      above: '#8590bb',
+      below: '#2b2a30',
+      ground: '#403f45',
+      blocks: ['#3b3a44', '#4a4046', '#3a4150', '#4c4952', '#4d3f3e'],
+      ridge: ['#2a2d44', '#383b54'],
+      asphalt: '#15161a',
+      glow: 1,
+    },
+    night: { sky: NIGHT_SKY, fog: '#1b1e30', above: '#5a69a0', below: '#191a22', ground: '#2c2d35', blocks: ['#272933', '#31333d'], ridge: ['#1c2036', '#272b45'], asphalt: '#131418', glow: 1.3 },
   },
 };
 
 // ---------- The landscape ----------
-export function buildEnvironment(scene, lo, hi) {
+export function buildEnvironment(scene, lo, hi, kind = 'desert') {
   const rnd = random(7);
   const length = hi - lo + 320;
   const mid = (lo + hi) / 2;
+  const left = lo - 160;
   const group = new THREE.Group();
   scene.add(group);
+  // Each part of the scenery adds a function here that recolours it when the light changes.
+  const recolour = [];
 
   // Sky: a tall cylinder that travels with the camera, dark overhead and glowing along the horizon.
   const skyCanvas = document.createElement('canvas');
@@ -106,30 +145,58 @@ export function buildEnvironment(scene, lo, hi) {
   group.add(sky, disc);
   scene.fog = new THREE.Fog('#4a3338', 48, 210);
 
-  // Sand, with faint wind ripples.
-  const ripples = document.createElement('canvas');
-  ripples.width = ripples.height = 256;
-  const rc = ripples.getContext('2d');
-  rc.fillStyle = '#ffffff';
-  rc.fillRect(0, 0, 256, 256);
-  rc.strokeStyle = 'rgba(60,40,25,0.07)';
-  rc.lineWidth = 5;
-  for (let y = -20; y < 280; y += 13) {
-    rc.beginPath();
-    for (let x = 0; x <= 256; x += 8) rc.lineTo(x, y + Math.sin((x / 256) * Math.PI * 2) * 5 + Math.sin((x / 256) * Math.PI * 6) * 2);
-    rc.stroke();
+  // The ground, with a faint pattern drawn for the scenery: wind ripples, patches of grass or paving joints.
+  const pattern = document.createElement('canvas');
+  pattern.width = pattern.height = 256;
+  const pc = pattern.getContext('2d');
+  pc.fillStyle = '#ffffff';
+  pc.fillRect(0, 0, 256, 256);
+  if (kind === 'desert') {
+    pc.strokeStyle = 'rgba(60,40,25,0.07)';
+    pc.lineWidth = 5;
+    for (let y = -20; y < 280; y += 13) {
+      pc.beginPath();
+      for (let x = 0; x <= 256; x += 8) pc.lineTo(x, y + Math.sin((x / 256) * Math.PI * 2) * 5 + Math.sin((x / 256) * Math.PI * 6) * 2);
+      pc.stroke();
+    }
+  } else if (kind === 'green') {
+    const spot = random(3);
+    for (let i = 0; i < 90; i++) {
+      pc.fillStyle = spot() < 0.5 ? 'rgba(20,50,15,0.07)' : 'rgba(255,255,200,0.06)';
+      const x = spot() * 256;
+      const y = spot() * 256;
+      const r = 8 + spot() * 26;
+      // Drawn four times over, so each patch carries across the edges of the tile.
+      for (const dx of [0, 256]) for (const dy of [0, 256]) {
+        pc.beginPath();
+        pc.ellipse(x - dx, y - dy, r * 1.6, r * 0.6, 0, 0, Math.PI * 2);
+        pc.fill();
+      }
+    }
+  } else {
+    pc.strokeStyle = 'rgba(20,20,25,0.08)';
+    pc.lineWidth = 2;
+    for (let i = 0; i <= 256; i += 64) {
+      pc.beginPath();
+      pc.moveTo(i, 0);
+      pc.lineTo(i, 256);
+      pc.moveTo(0, i);
+      pc.lineTo(256, i);
+      pc.stroke();
+    }
   }
-  const rippleMap = new THREE.CanvasTexture(ripples);
-  rippleMap.colorSpace = THREE.SRGBColorSpace;
-  rippleMap.wrapS = rippleMap.wrapT = THREE.RepeatWrapping;
-  rippleMap.repeat.set(length / 11, 42);
-  rippleMap.anisotropy = 8;
-  const sand = new THREE.MeshStandardMaterial({ color: '#75583e', map: rippleMap, roughness: 1, metalness: 0 });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(length, 460), sand);
+  const patternMap = new THREE.CanvasTexture(pattern);
+  patternMap.colorSpace = THREE.SRGBColorSpace;
+  patternMap.wrapS = patternMap.wrapT = THREE.RepeatWrapping;
+  patternMap.repeat.set(length / 11, 42);
+  patternMap.anisotropy = 8;
+  const earth = new THREE.MeshStandardMaterial({ color: '#75583e', map: patternMap, roughness: 1, metalness: 0 });
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(length, 460), earth);
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(mid, 0, -170);
   ground.receiveShadow = true;
   group.add(ground);
+  recolour.push((look) => earth.color.set(look.ground));
 
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -140,35 +207,21 @@ export function buildEnvironment(scene, lo, hi) {
   const place = (mesh, i, x, y, z, sx, sy, sz, turn = 0) => {
     mesh.setMatrixAt(i, m4.compose(pos.set(x, y, z), q.setFromAxisAngle(up, turn), scl.set(sx, sy, sz)));
   };
-
-  // Dunes roll away behind the road. Each is the top of a wide, flattened ball.
-  const duneCount = Math.round(length / 6);
-  const duneShade = [];
-  const dunes = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 28, 12), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1 }), duneCount);
-  for (let i = 0; i < duneCount; i++) {
-    const sz = 6 + rnd() * 14;
-    const z = -(6.5 + sz) - rnd() * rnd() * 150;
-    const sy = 0.9 + rnd() * 2.6 + (-z / 150) * 4;
-    place(dunes, i, lo - 160 + rnd() * length, -sy * 0.42, z, 11 + rnd() * 28, sy, sz, (rnd() - 0.5) * 0.5);
-    duneShade.push(rnd());
-  }
-  dunes.receiveShadow = true;
-  group.add(dunes);
-
-  // A far ridge of mountains.
-  const peakCount = Math.round(length / 9);
-  const peakGeo = new THREE.ConeGeometry(1, 1, 6);
-  peakGeo.translate(0, 0.5, 0);
-  const peakShade = [];
-  const peaks = new THREE.InstancedMesh(peakGeo, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, flatShading: true }), peakCount);
-  for (let i = 0; i < peakCount; i++) {
-    const r = 14 + rnd() * 24;
-    place(peaks, i, lo - 160 + rnd() * length, -0.5, -165 - rnd() * 45, r, 5 + rnd() * 10, r * 0.6, rnd() * 3);
-    peakShade.push(rnd());
-  }
-  group.add(peaks);
-
-  // Date palms, in small clumps. One merged shape, coloured by part.
+  // Gives every copy in a mesh a shade from a run of colours, chosen once and kept through changes of light.
+  const shaded = (mesh, which) => {
+    const shades = Array.from({ length: mesh.count }, () => rnd());
+    recolour.push((look) => {
+      const palette = look[which].map((c) => new THREE.Color(c));
+      shades.forEach((t, i) => {
+        const at = t * (palette.length - 1);
+        const from = Math.floor(at);
+        mesh.setColorAt(i, tint.copy(palette[from]).lerp(palette[Math.min(from + 1, palette.length - 1)], at - from));
+      });
+      mesh.instanceColor.needsUpdate = true;
+    });
+  };
+  const plain = (flatShading = false) => new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, flatShading });
+  // One shape made of coloured parts.
   const paint = (geo, color) => {
     const c = new THREE.Color(color);
     const n = geo.attributes.position.count;
@@ -177,45 +230,229 @@ export function buildEnvironment(scene, lo, hi) {
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     return geo.toNonIndexed();
   };
-  const palmParts = [];
-  const trunk = new THREE.CylinderGeometry(0.07, 0.14, 3.3, 6);
-  trunk.translate(0, 1.65, 0);
-  palmParts.push(paint(trunk, '#3d2d22'));
-  for (let i = 0; i < 13; i++) {
-    const high = i >= 9;
-    const frond = new THREE.ConeGeometry(0.17, high ? 1.2 : 1.85, 4);
-    frond.scale(1, 1, 0.2);
-    frond.translate(0, high ? 0.6 : 0.92, 0);
-    frond.rotateZ(-(high ? 0.55 : 1.2 + (i % 3) * 0.22));
-    frond.rotateY((i / (high ? 4 : 9)) * Math.PI * 2 + (high ? 0.4 : 0));
-    frond.translate(0, 3.25, 0);
-    palmParts.push(paint(frond, i % 2 ? '#34421f' : '#2b381c'));
-  }
-  const palmGeo = mergeGeometries(palmParts);
-  const clumps = Math.round(length / 15);
-  const spots = [];
-  for (let i = 0; i < clumps; i++) {
-    const cx = lo - 160 + rnd() * length;
-    const cz = -8 - rnd() * 30;
-    const n = 1 + Math.floor(rnd() * 4);
-    for (let j = 0; j < n; j++) spots.push([cx + (rnd() - 0.5) * 5, cz - rnd() * 4, 0.85 + rnd() * 0.8, rnd() * 6]);
-  }
-  const palms = new THREE.InstancedMesh(palmGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }), spots.length);
-  spots.forEach(([x, z, s, turn], i) => place(palms, i, x, 0, z, s, s, s, turn));
-  palms.castShadow = true;
-  group.add(palms);
+  const parts = (...list) => mergeGeometries(list.map(([geo, color]) => paint(geo, color)));
+  const moved = (geo, x, y, z) => geo.translate(x, y, z);
+  const planted = (geo, spots) => {
+    const mesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }), spots.length);
+    spots.forEach(([x, z, s, turn], i) => place(mesh, i, x, 0, z, s, s, s, turn));
+    mesh.castShadow = true;
+    group.add(mesh);
+    return mesh;
+  };
+  // Places for trees: small clumps scattered behind the road.
+  const clumps = (every, near, depth, most) => {
+    const spots = [];
+    for (let i = 0; i < Math.round(length / every); i++) {
+      const cx = left + rnd() * length;
+      const cz = -near - rnd() * depth;
+      const n = 1 + Math.floor(rnd() * most);
+      for (let j = 0; j < n; j++) spots.push([cx + (rnd() - 0.5) * 5, cz - rnd() * 4, 0.85 + rnd() * 0.8, rnd() * 6]);
+    }
+    return spots;
+  };
 
-  // Low scrub and stones.
-  const scrubCount = Math.round(length / 2.4);
-  const scrub = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, flatShading: true }), scrubCount);
-  for (let i = 0; i < scrubCount; i++) {
-    const s = 0.16 + rnd() * 0.42;
-    const front = rnd() < 0.18;
-    place(scrub, i, lo - 160 + rnd() * length, s * 0.25, front ? ROAD_Z + 1.5 + rnd() * 3 : -4.5 - rnd() * 42, s * (1 + rnd()), s * 0.7, s, rnd() * 6);
-    scrub.setColorAt(i, tint.set(rnd() < 0.55 ? '#4b4a2a' : '#5c4a35').multiplyScalar(0.8 + rnd() * 0.4));
+  // Hills roll away behind the road: dunes in the desert, meadows in the green. Each is the top of a wide, flattened ball.
+  const hills = () => {
+    const count = Math.round(length / 6);
+    const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 28, 12), plain(), count);
+    for (let i = 0; i < count; i++) {
+      const sz = 6 + rnd() * 14;
+      const z = -(6.5 + sz) - rnd() * rnd() * 150;
+      const sy = 0.9 + rnd() * 2.6 + (-z / 150) * 4;
+      place(mesh, i, left + rnd() * length, -sy * 0.42, z, 11 + rnd() * 28, sy, sz, (rnd() - 0.5) * 0.5);
+    }
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    shaded(mesh, 'hills');
+  };
+  // A far ridge of mountains.
+  const mountains = () => {
+    const count = Math.round(length / 9);
+    const geo = new THREE.ConeGeometry(1, 1, 6);
+    geo.translate(0, 0.5, 0);
+    const mesh = new THREE.InstancedMesh(geo, plain(true), count);
+    for (let i = 0; i < count; i++) {
+      const r = 14 + rnd() * 24;
+      place(mesh, i, left + rnd() * length, -0.5, -165 - rnd() * 45, r, 5 + rnd() * 10, r * 0.6, rnd() * 3);
+    }
+    group.add(mesh);
+    shaded(mesh, 'ridge');
+  };
+  // A tree with a round crown, for the green hills and the city streets.
+  const roundTree = () => {
+    const crown = new THREE.IcosahedronGeometry(1.05, 1);
+    crown.scale(1, 0.9, 1);
+    return parts(
+      [moved(new THREE.CylinderGeometry(0.09, 0.15, 1.7, 6), 0, 0.85, 0), '#4a3526'],
+      [moved(crown, 0, 2.45, 0), '#4d8a3a'],
+      [moved(new THREE.IcosahedronGeometry(0.7, 1), 0.55, 2.05, 0.3), '#427a33'],
+      [moved(new THREE.IcosahedronGeometry(0.6, 1), -0.5, 2.9, -0.2), '#5c9a44'],
+    );
+  };
+
+  if (kind === 'desert') {
+    hills();
+    mountains();
+    // Date palms, in small clumps.
+    const palm = [[moved(new THREE.CylinderGeometry(0.07, 0.14, 3.3, 6), 0, 1.65, 0), '#3d2d22']];
+    for (let i = 0; i < 13; i++) {
+      const high = i >= 9;
+      const frond = new THREE.ConeGeometry(0.17, high ? 1.2 : 1.85, 4);
+      frond.scale(1, 1, 0.2);
+      frond.translate(0, high ? 0.6 : 0.92, 0);
+      frond.rotateZ(-(high ? 0.55 : 1.2 + (i % 3) * 0.22));
+      frond.rotateY((i / (high ? 4 : 9)) * Math.PI * 2 + (high ? 0.4 : 0));
+      frond.translate(0, 3.25, 0);
+      palm.push([frond, i % 2 ? '#34421f' : '#2b381c']);
+    }
+    planted(parts(...palm), clumps(15, 8, 30, 4));
+    // Low scrub and stones.
+    const count = Math.round(length / 2.4);
+    const scrub = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), plain(true), count);
+    for (let i = 0; i < count; i++) {
+      const s = 0.16 + rnd() * 0.42;
+      const front = rnd() < 0.18;
+      place(scrub, i, left + rnd() * length, s * 0.25, front ? ROAD_Z + 1.5 + rnd() * 3 : -4.5 - rnd() * 42, s * (1 + rnd()), s * 0.7, s, rnd() * 6);
+      scrub.setColorAt(i, tint.set(rnd() < 0.55 ? '#4b4a2a' : '#5c4a35').multiplyScalar(0.8 + rnd() * 0.4));
+    }
+    scrub.castShadow = true;
+    group.add(scrub);
   }
-  scrub.castShadow = true;
-  group.add(scrub);
+
+  if (kind === 'green') {
+    hills();
+    mountains();
+    // Woods: firs and round-crowned trees, in clumps.
+    const fir = parts(
+      [moved(new THREE.CylinderGeometry(0.08, 0.12, 0.9, 6), 0, 0.45, 0), '#4a3526'],
+      [moved(new THREE.ConeGeometry(0.95, 1.5, 7), 0, 1.45, 0), '#2c5a35'],
+      [moved(new THREE.ConeGeometry(0.75, 1.3, 7), 0, 2.25, 0), '#32663c'],
+      [moved(new THREE.ConeGeometry(0.5, 1.1, 7), 0, 3.0, 0), '#387243'],
+    );
+    planted(fir, clumps(13, 8, 34, 5));
+    planted(roundTree(), clumps(16, 9, 30, 3));
+    // Bushes, and wild flowers near the road.
+    const count = Math.round(length / 2);
+    const bushes = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), plain(true), count);
+    for (let i = 0; i < count; i++) {
+      const s = 0.2 + rnd() * 0.5;
+      const front = rnd() < 0.15;
+      place(bushes, i, left + rnd() * length, s * 0.3, front ? ROAD_Z + 1.6 + rnd() * 3 : -4.5 - rnd() * 44, s * (1 + rnd() * 0.6), s * 0.75, s, rnd() * 6);
+      bushes.setColorAt(i, tint.set(rnd() < 0.6 ? '#3f7a34' : '#4f8f3f').multiplyScalar(0.8 + rnd() * 0.4));
+    }
+    bushes.castShadow = true;
+    const flowerCount = Math.round(length * 1.6);
+    const flowers = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), plain(true), flowerCount);
+    for (let i = 0; i < flowerCount; i++) {
+      const front = rnd() < 0.3;
+      place(flowers, i, left + rnd() * length, 0.07, front ? ROAD_Z + 1.2 + rnd() * 3.4 : -4 - rnd() * rnd() * 26, 0.07, 0.07, 0.07);
+      flowers.setColorAt(i, tint.set(['#ffd24a', '#f6f2e6', '#ff9d5c', '#f6f2e6'][i % 4]));
+    }
+    // A field fence, well behind everything that stands beside the road.
+    const wood = new THREE.MeshStandardMaterial({ color: '#7a6750', roughness: 0.95 });
+    const postCount = Math.floor(length / 2.6);
+    const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.95, 0.1), wood, postCount);
+    for (let i = 0; i < postCount; i++) posts.setMatrixAt(i, m4.makeTranslation(left + i * 2.6, 0.47, -7));
+    posts.castShadow = true;
+    group.add(bushes, flowers, posts);
+    for (const y of [0.42, 0.78]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(length, 0.07, 0.05), wood);
+      rail.position.set(mid, y, -6.95);
+      group.add(rail);
+    }
+  }
+
+  if (kind === 'city') {
+    // Windows: one tile of glass for the walls, and one of lights that come on at dusk.
+    const tile = (lit) => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 256;
+      const x = c.getContext('2d');
+      const pick = random(lit ? 11 : 5);
+      x.fillStyle = lit ? '#000000' : '#ffffff';
+      x.fillRect(0, 0, 256, 256);
+      for (let row = 0; row < 4; row++)
+        for (let col = 0; col < 6; col++) {
+          const on = pick() < 0.46;
+          x.fillStyle = lit ? (on ? (pick() < 0.7 ? '#ffd28a' : '#fff0d0') : '#000000') : '#9ba7b6';
+          x.fillRect(col * 42.6 + 9, row * 64 + 14, 25, 36);
+        }
+      const map = new THREE.CanvasTexture(c);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      return map;
+    };
+    const glass = tile(false);
+    const lights = tile(true);
+    const glowing = [];
+    const walls = (repeatX, repeatY) => {
+      const map = glass.clone();
+      const emissiveMap = lights.clone();
+      for (const t of [map, emissiveMap]) {
+        t.repeat.set(repeatX, repeatY);
+        t.needsUpdate = true;
+      }
+      const wall = new THREE.MeshStandardMaterial({ color: '#ffffff', map, emissiveMap, emissive: '#ffffff', emissiveIntensity: 0, roughness: 0.85 });
+      glowing.push(wall);
+      const roof = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1 });
+      // A box's faces come in the order right, left, top, bottom, front, back.
+      return [wall, wall, roof, roof, wall, wall];
+    };
+    const box = new THREE.BoxGeometry(1, 1, 1);
+    box.translate(0, 0.5, 0);
+    // Low blocks fill the middle distance, in rows with streets between them.
+    const lots = [];
+    for (const [z, low, high] of [[-25, 2.8, 4.4], [-42, 3.2, 5], [-62, 3.6, 5.6], [-86, 4, 6.2], [-114, 4.2, 6.6], [-146, 4.6, 7.2]]) {
+      for (let x = left; x < left + length; ) {
+        const w = 5 + rnd() * 8;
+        if (rnd() > 0.3) lots.push([x + w / 2, z - rnd() * 3, w, low + rnd() * (high - low), 5 + rnd() * 5]);
+        x += w + 1.6 + rnd() * 4.5;
+      }
+    }
+    const blocks = new THREE.InstancedMesh(box, walls(2, 1), lots.length);
+    lots.forEach(([x, z, w, h, d], i) => place(blocks, i, x, 0, z, w, h, d));
+    blocks.receiveShadow = true;
+    shaded(blocks, 'blocks');
+    // Towers stand along the horizon.
+    const towerCount = Math.round(length / 7);
+    const towers = new THREE.InstancedMesh(box, walls(1.5, 4), towerCount);
+    for (let i = 0; i < towerCount; i++) {
+      const w = 6 + rnd() * 7;
+      place(towers, i, left + rnd() * length, 0, -172 - rnd() * 40, w, 7 + rnd() * rnd() * 30, w);
+    }
+    shaded(towers, 'ridge');
+    group.add(blocks, towers);
+    // Street trees and lamps, well behind everything that stands beside the road.
+    const spots = [];
+    for (let x = left; x < left + length; x += 9 + rnd() * 6) spots.push([x, -7 - rnd() * 1.5, 0.8 + rnd() * 0.5, rnd() * 6]);
+    for (let x = left; x < left + length; x += 13 + rnd() * 12) spots.push([x, -13 - rnd() * 6, 0.9 + rnd() * 0.6, rnd() * 6]);
+    planted(roundTree(), spots);
+    const lampCount = Math.floor(length / 11);
+    const lampGeo = mergeGeometries([moved(new THREE.CylinderGeometry(0.05, 0.07, 3.6, 6), 0, 1.8, 0), moved(new THREE.BoxGeometry(0.06, 0.06, 0.9), 0, 3.6, 0.4)].map((g) => g.toNonIndexed()));
+    const lamps = new THREE.InstancedMesh(lampGeo, new THREE.MeshStandardMaterial({ color: '#2a2b30', roughness: 0.6, metalness: 0.4 }), lampCount);
+    const bulbMat = new THREE.MeshBasicMaterial({ color: '#ffe2ac', toneMapped: false });
+    const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 10, 8), bulbMat, lampCount);
+    for (let i = 0; i < lampCount; i++) {
+      lamps.setMatrixAt(i, m4.makeTranslation(left + 4 + i * 11, 0, -5.6));
+      bulbs.setMatrixAt(i, m4.makeTranslation(left + 4 + i * 11, 3.52, -4.8));
+    }
+    lamps.castShadow = true;
+    group.add(lamps, bulbs);
+    recolour.push((look) => {
+      for (const wall of glowing) wall.emissiveIntensity = look.glow;
+      bulbMat.color.set(look.glow ? '#ffe2ac' : '#8d8f96');
+    });
+    // Pavements beside the road.
+    const paving = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.95 });
+    for (const dz of [-ROAD_W / 2 - 0.75, ROAD_W / 2 + 0.75]) {
+      const walk = new THREE.Mesh(new THREE.PlaneGeometry(length, 1.5), paving);
+      walk.rotation.x = -Math.PI / 2;
+      walk.position.set(mid, 0.008, ROAD_Z + dz);
+      walk.receiveShadow = true;
+      group.add(walk);
+    }
+    recolour.push((look) => paving.color.set(look.ground).multiplyScalar(1.22));
+  }
 
   // The road: asphalt, two edge lines and a dashed centre line. The lit part of the centre is the way travelled.
   const flat = (w, d, mat, y) => {
@@ -227,6 +464,7 @@ export function buildEnvironment(scene, lo, hi) {
   const asphalt = flat(length, ROAD_W, new THREE.MeshStandardMaterial({ color: '#17181c', roughness: 0.88 }), 0.012);
   asphalt.receiveShadow = true;
   group.add(asphalt);
+  recolour.push((look) => asphalt.material.color.set(look.asphalt));
   const lineMat = new THREE.MeshBasicMaterial({ color: PAPER, transparent: true, opacity: 0.5, toneMapped: false });
   for (const dz of [-ROAD_W / 2 + 0.09, ROAD_W / 2 - 0.09]) {
     const edge = flat(length, 0.04, lineMat, 0.02);
@@ -257,9 +495,9 @@ export function buildEnvironment(scene, lo, hi) {
       route.scale.x = Math.max(len, 0.001);
       route.position.set(from + len / 2, 0.026, ROAD_Z);
     },
-    // Paints the sky, haze and sand for a time of day, and says what light goes with it.
+    // Paints the sky, haze and land for a time of day, and says what light goes with it.
     setHour(name) {
-      const look = HOURS[name];
+      const look = { ...LIGHT[name], ...LOOKS[kind][name] };
       if (name !== hour) {
         hour = name;
         const c = skyCanvas.getContext('2d');
@@ -280,15 +518,7 @@ export function buildEnvironment(scene, lo, hi) {
         discMap.needsUpdate = true;
         scene.fog.color.set(look.fog);
         [scene.fog.near, scene.fog.far] = look.fogRange;
-        sand.color.set(look.sand);
-        asphalt.material.color.set(look.asphalt);
-        const shade = (mesh, shades, [a, b]) => {
-          const to = new THREE.Color(b);
-          shades.forEach((t, i) => mesh.setColorAt(i, tint.set(a).lerp(to, t)));
-          mesh.instanceColor.needsUpdate = true;
-        };
-        shade(dunes, duneShade, look.dunes);
-        shade(peaks, peakShade, look.peaks);
+        for (const paintIt of recolour) paintIt(look);
       }
       return look;
     },

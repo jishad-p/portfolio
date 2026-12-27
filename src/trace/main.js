@@ -23,6 +23,7 @@ import {
   layerName,
 } from '../content.js';
 import { createScene, softwareGL, CONCEPTS } from './scene.js';
+import { SCENERIES } from './world.js';
 
 const root = document.documentElement;
 const params = new URLSearchParams(location.search);
@@ -263,7 +264,12 @@ function planFor(concept) {
     if (act.outro) add(outroPanel, 7 + act.projects.length);
   });
   return {
-    acts: acts.map((act) => ({ ...act, projects: act.projects.map(byId), drives: canDraw ? (act.drives ?? []).map((d) => act.projects.indexOf(d.after)) : [] })),
+    acts: acts.map((act) => ({
+      ...act,
+      projects: act.projects.map(byId),
+      drives: canDraw ? (act.drives ?? []).map((d) => act.projects.indexOf(d.after)) : [],
+      driveTo: (act.drives ?? []).map((d) => d.to),
+    })),
     order,
     beats,
   };
@@ -296,12 +302,19 @@ const lightSwitch = h(
     return b;
   }),
 );
+// The scenery is still being chosen too, so the preview carries all three.
+const sceneSwitch = h(
+  'div',
+  { class: 'pick pick--scene', role: 'group', 'aria-label': 'Choose a scenery' },
+  h('span', { class: 'pick__label' }, 'Scene'),
+  SCENERIES.map((sc) => h('button', { type: 'button', class: 'pick__n pick__n--mix', 'aria-pressed': 'false', dataset: { scene: sc.id } }, sc.title)),
+);
 const stageFoot = h(
   'div',
   { class: 'foot' },
   h('div', { class: 'foot__time' }, h('span', { 'aria-hidden': 'true' }, `${person.location} — `, clock), lightSwitch),
   where,
-  pick,
+  h('div', { class: 'picks' }, sceneSwitch, pick),
   h('span', { class: 'foot__status', 'aria-hidden': 'true' }, person.availability),
 );
 document.getElementById('stage').append(stageFoot);
@@ -505,6 +518,8 @@ const heroScreens = {
 };
 let scene = null;
 let lightNow = 'dusk';
+let conceptNow = startConcept;
+let sceneryNow = SCENERIES.find((sc) => sc.id === params.get('scene')) ?? SCENERIES[0];
 let panels = [];
 let centres = [];
 let current = null;
@@ -593,9 +608,13 @@ function mount(concept) {
         projects,
         demo: demoProject,
         hero: heroScreens,
+        scenery: sceneryNow.id,
       })
     : null;
+  conceptNow = concept;
   root.dataset.concept = concept.id;
+  root.dataset.scene = sceneryNow.id;
+  for (const b of sceneSwitch.querySelectorAll('.pick__n')) b.setAttribute('aria-pressed', String(b.dataset.scene === sceneryNow.id));
   for (const b of pick.querySelectorAll('.pick__n')) b.setAttribute('aria-pressed', String(b.dataset.concept === concept.id));
   pickName.textContent = concept.title;
   measure();
@@ -608,18 +627,30 @@ function mount(concept) {
   scene.setLight(lightNow);
   scene.jump(progress());
 }
+// Remembers the choice in the address, where the page is allowed to change it.
+function keepInAddress(key, value) {
+  try {
+    const next = new URLSearchParams(location.search);
+    next.set(key, value);
+    history.replaceState(null, '', `${location.pathname}?${next}${location.hash}`);
+  } catch {
+    // Some embedded viewers do not allow the address to change. The switch still works.
+  }
+}
+sceneSwitch.addEventListener('click', (e) => {
+  const b = e.target.closest('.pick__n');
+  if (!b || b.getAttribute('aria-pressed') === 'true') return;
+  closeQR();
+  sceneryNow = SCENERIES.find((sc) => sc.id === b.dataset.scene);
+  mount(conceptNow);
+  keepInAddress('scene', sceneryNow.id);
+});
 pick.addEventListener('click', (e) => {
   const b = e.target.closest('.pick__n');
   if (!b || b.getAttribute('aria-pressed') === 'true') return;
   closeQR();
   mount(CONCEPTS.find((c) => c.id === b.dataset.concept));
-  try {
-    const next = new URLSearchParams(location.search);
-    next.set('concept', b.dataset.concept);
-    history.replaceState(null, '', `${location.pathname}?${next}${location.hash}`);
-  } catch {
-    // Some embedded viewers do not allow the address to change. The switch still works.
-  }
+  keepInAddress('concept', b.dataset.concept);
 });
 
 mount(startConcept);
